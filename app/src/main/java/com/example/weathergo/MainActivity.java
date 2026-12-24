@@ -189,6 +189,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                     if (cityIdx >= 0 && spinnerCity.getSelectedItemPosition() != cityIdx) {
                         suppressSpinnerSelection = true;
                         spinnerCity.setSelection(cityIdx, false);
+                        // 防呆：若系統未觸發 onItemSelected，確保旗標不卡在 true
+                        spinnerCity.post(() -> suppressSpinnerSelection = false);
                     }
                     if (!page.isPrimary && page.weatherJson == null && !page.isLoading) {
                         loadWeatherForPage(page, false);
@@ -299,6 +301,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
         // 從設定頁返回後即時刷新所有分頁的溫度單位（°C / °F）
         pagerAdapter.notifyDataSetChanged();
+        // 從收藏頁返回後主動向 Firestore 同步最新收藏順序與刪除狀態
+        refreshFavoritesFromFirestore();
     }
 
     @Override
@@ -574,11 +578,78 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             listenFavorites();
         } else {
             auth.signInAnonymously()
-                    .addOnSuccessListener(this, result -> listenFavorites());
+                    .addOnSuccessListener(this, result -> listenFavorites())
+                    .addOnFailureListener(this, e -> Toast.makeText(
+                            this,
+                            "收藏資料庫連線失敗：" + e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show());
         }
     }
 
     @SuppressLint("NotifyDataSetChanged")
+    private void rebuildFavoritePages() {
+        // 記住更新前正在檢視的頁面，盡量保持位置不跳動
+        int oldPos = weatherViewPager.getCurrentItem();
+        String previousCity = (oldPos > 0 && oldPos < pages.size())
+                ? pages.get(oldPos).city
+                : null;
+
+        // 重建分頁：第 0 頁永遠保留主頁狀態，後續依收藏排序排列
+        WeatherPageItem primary = pages.get(0);
+        pages.clear();
+        pages.add(primary);
+
+        for (FavoriteCity fav : orderedFavorites) {
+            double[] coords = CityCatalog.resolveCoords(fav.city, fav.lat, fav.lon);
+            WeatherPageItem favPage = new WeatherPageItem(false, fav.city, coords[0], coords[1]);
+            JSONObject cached = cityWeatherCache.get(fav.city);
+            if (cached != null) {
+                favPage.applyJson(cached, false);
+            } else if (primary.city != null && primary.city.equals(fav.city) && primary.weatherJson != null) {
+                favPage.applyJson(primary.weatherJson, primary.isOfflineCache);
+            }
+            pages.add(favPage);
+        }
+
+        pagerAdapter.notifyDataSetChanged();
+
+        int targetPos = 0;
+        if (pendingJumpCity != null) {
+            for (int i = 1; i < pages.size(); i++) {
+                if (pendingJumpCity.equals(pages.get(i).city)) {
+                    targetPos = i;
+                    pendingJumpCity = null;
+                    break;
+                }
+            }
+        } else if (previousCity != null) {
+            boolean found = false;
+            for (int i = 1; i < pages.size(); i++) {
+                if (previousCity.equals(pages.get(i).city)) {
+                    targetPos = i;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                targetPos = Math.min(oldPos, pages.size() - 1);
+            }
+        }
+
+        if (weatherViewPager.getCurrentItem() != targetPos) {
+            weatherViewPager.setCurrentItem(targetPos, false);
+        }
+
+        updatePageIndicator();
+        updateFavoriteButtonState();
+
+        WeatherPageItem current = getCurrentPage();
+        if (!current.isPrimary && current.weatherJson == null && !current.isLoading) {
+            loadWeatherForPage(current, false);
+        }
+    }
+
     private void listenFavorites() {
         if (auth.getCurrentUser() == null) {
             return;
@@ -589,82 +660,48 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 .collection("favorites");
 
         favoritesRef.addSnapshotListener(this, (snapshots, e) -> {
-            if (e != null || snapshots == null) {
+            if (e != null) {
+                Toast.makeText(
+                        this,
+                        "收藏同步失敗：" + e.getMessage(),
+                        Toast.LENGTH_SHORT
+                ).show();
                 return;
             }
-
-            // 記住更新前正在檢視的頁面，盡量保持位置不跳動
-            int oldPos = weatherViewPager.getCurrentItem();
-            String previousCity = (oldPos > 0 && oldPos < pages.size())
-                    ? pages.get(oldPos).city
-                    : null;
-
-            List<FavoriteCity> loaded = new ArrayList<>();
-            favoriteCities.clear();
-            for (QueryDocumentSnapshot doc : snapshots) {
-                FavoriteCity fav = FavoriteCity.fromDocument(doc);
-                if (fav != null) {
-                    loaded.add(fav);
-                    favoriteCities.add(fav.city);
-                }
+            if (snapshots == null) {
+                return;
             }
-            FavoriteCity.sortList(loaded);
-
-            orderedFavorites.clear();
-            orderedFavorites.addAll(loaded);
-
-            // 重建分頁：第 0 頁永遠保留主頁狀態，後續依收藏排序排列
-            WeatherPageItem primary = pages.get(0);
-            pages.clear();
-            pages.add(primary);
-
-            for (FavoriteCity fav : orderedFavorites) {
-                double[] coords = CityCatalog.resolveCoords(fav.city, fav.lat, fav.lon);
-                WeatherPageItem favPage = new WeatherPageItem(false, fav.city, coords[0], coords[1]);
-                JSONObject cached = cityWeatherCache.get(fav.city);
-                if (cached != null) {
-                    favPage.applyJson(cached, false);
-                }
-                pages.add(favPage);
-            }
-
-            pagerAdapter.notifyDataSetChanged();
-
-            int targetPos = 0;
-            if (pendingJumpCity != null) {
-                for (int i = 1; i < pages.size(); i++) {
-                    if (pendingJumpCity.equals(pages.get(i).city)) {
-                        targetPos = i;
-                        pendingJumpCity = null;
-                        break;
-                    }
-                }
-            } else if (previousCity != null) {
-                boolean found = false;
-                for (int i = 1; i < pages.size(); i++) {
-                    if (previousCity.equals(pages.get(i).city)) {
-                        targetPos = i;
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    targetPos = Math.min(oldPos, pages.size() - 1);
-                }
-            }
-
-            if (weatherViewPager.getCurrentItem() != targetPos) {
-                weatherViewPager.setCurrentItem(targetPos, false);
-            }
-
-            updatePageIndicator();
-            updateFavoriteButtonState();
-
-            WeatherPageItem current = getCurrentPage();
-            if (!current.isPrimary && current.weatherJson == null && !current.isLoading) {
-                loadWeatherForPage(current, false);
-            }
+            applyFavoriteSnapshots(snapshots);
         });
+    }
+
+    private void refreshFavoritesFromFirestore() {
+        if (favoritesRef == null) {
+            return;
+        }
+        favoritesRef.get()
+                .addOnSuccessListener(this, this::applyFavoriteSnapshots);
+    }
+
+    private void applyFavoriteSnapshots(com.google.firebase.firestore.QuerySnapshot snapshots) {
+        if (snapshots == null) {
+            return;
+        }
+        List<FavoriteCity> loaded = new ArrayList<>();
+        favoriteCities.clear();
+        for (QueryDocumentSnapshot doc : snapshots) {
+            FavoriteCity fav = FavoriteCity.fromDocument(doc);
+            if (fav != null) {
+                loaded.add(fav);
+                favoriteCities.add(fav.city);
+            }
+        }
+        FavoriteCity.sortList(loaded);
+
+        orderedFavorites.clear();
+        orderedFavorites.addAll(loaded);
+
+        rebuildFavoritePages();
     }
 
     private void updatePageIndicator() {
@@ -745,6 +782,13 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                     .delete()
                     .addOnSuccessListener(this, unused -> {
                         btnToggleFavorite.setEnabled(true);
+                        favoriteCities.remove(city);
+                        for (int i = orderedFavorites.size() - 1; i >= 0; i--) {
+                            if (city.equals(orderedFavorites.get(i).city)) {
+                                orderedFavorites.remove(i);
+                            }
+                        }
+                        rebuildFavoritePages();
                         Toast.makeText(this, "已取消收藏 " + city, Toast.LENGTH_SHORT).show();
                     })
                     .addOnFailureListener(this, e -> {
@@ -752,15 +796,25 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                         Toast.makeText(this, "取消收藏失敗：" + e.getMessage(), Toast.LENGTH_SHORT).show();
                     });
         } else {
+            int nextOrder = orderedFavorites.size();
             Map<String, Object> data = new HashMap<>();
             data.put("city", city);
-            data.put("order", orderedFavorites.size());
+            data.put("order", nextOrder);
             data.put("lat", current.lat);
             data.put("lon", current.lon);
+            if (current.weatherJson != null) {
+                cityWeatherCache.put(city, current.weatherJson);
+            }
             favoritesRef.document(city)
                     .set(data)
                     .addOnSuccessListener(this, unused -> {
                         btnToggleFavorite.setEnabled(true);
+                        if (!favoriteCities.contains(city)) {
+                            favoriteCities.add(city);
+                            orderedFavorites.add(new FavoriteCity(city, nextOrder, current.lat, current.lon));
+                            FavoriteCity.sortList(orderedFavorites);
+                            rebuildFavoritePages();
+                        }
                         Toast.makeText(this, "已收藏 " + city, Toast.LENGTH_SHORT).show();
                     })
                     .addOnFailureListener(this, e -> {

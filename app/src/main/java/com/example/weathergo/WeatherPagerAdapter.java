@@ -24,6 +24,21 @@ public class WeatherPagerAdapter extends RecyclerView.Adapter<WeatherPagerAdapte
     public WeatherPagerAdapter(List<WeatherPageItem> pages, AppSettings settings) {
         this.pages = pages;
         this.settings = settings;
+        setHasStableIds(true);
+    }
+
+    @Override
+    public long getItemId(int position) {
+        if (position < 0 || position >= pages.size()) {
+            return RecyclerView.NO_ID;
+        }
+        WeatherPageItem item = pages.get(position);
+        if (item.isPrimary) {
+            return 0L;
+        }
+        String key = item.city != null ? item.city : String.valueOf(position);
+        // 避免與主頁 0L 碰撞
+        return 1L + (key.hashCode() & 0xFFFFFFFFL);
     }
 
     @NonNull
