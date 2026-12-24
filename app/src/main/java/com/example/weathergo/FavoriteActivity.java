@@ -160,12 +160,8 @@ public class FavoriteActivity extends AppCompatActivity {
         } else {
 
             auth.signInAnonymously()
-                    .addOnSuccessListener(result -> {
-
-                        initializeDatabase();
-
-                    })
-                    .addOnFailureListener(e -> {
+                    .addOnSuccessListener(this, result -> initializeDatabase())
+                    .addOnFailureListener(this, e -> {
 
                         tvStatus.setText("Firebase 登入失敗");
 
@@ -216,7 +212,7 @@ public class FavoriteActivity extends AppCompatActivity {
 
         favoritesRef.document(city)
                 .set(data)
-                .addOnSuccessListener(unused -> {
+                .addOnSuccessListener(this, unused -> {
 
                     btnAdd.setEnabled(true);
 
@@ -229,7 +225,7 @@ public class FavoriteActivity extends AppCompatActivity {
                     loadFavorites();
 
                 })
-                .addOnFailureListener(e -> {
+                .addOnFailureListener(this, e -> {
 
                     btnAdd.setEnabled(true);
 
@@ -249,7 +245,7 @@ public class FavoriteActivity extends AppCompatActivity {
         }
 
         favoritesRef.get()
-                .addOnSuccessListener(query -> {
+                .addOnSuccessListener(this, query -> {
 
                     favorites.clear();
 
@@ -268,7 +264,7 @@ public class FavoriteActivity extends AppCompatActivity {
                             "目前收藏 " + favorites.size() + " 個城市");
 
                 })
-                .addOnFailureListener(e -> {
+                .addOnFailureListener(this, e -> {
 
                     tvStatus.setText("收藏資料讀取失敗");
 
@@ -289,7 +285,7 @@ public class FavoriteActivity extends AppCompatActivity {
 
         favoritesRef.document(city)
                 .delete()
-                .addOnSuccessListener(unused -> {
+                .addOnSuccessListener(this, unused -> {
 
                     Toast.makeText(
                             this,
@@ -300,7 +296,7 @@ public class FavoriteActivity extends AppCompatActivity {
                     loadFavorites();
 
                 })
-                .addOnFailureListener(e -> {
+                .addOnFailureListener(this, e -> {
 
                     Toast.makeText(
                             this,
