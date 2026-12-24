@@ -4,25 +4,22 @@ import android.os.Bundle;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.ListView;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.app.AlertDialog;
 import androidx.activity.EdgeToEdge;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.CollectionReference;
+import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
 
 public class FavoriteActivity extends AppCompatActivity {
 
@@ -31,28 +28,13 @@ public class FavoriteActivity extends AppCompatActivity {
 
     private CollectionReference favoritesRef;
 
-    private Spinner spinnerFavorite;
     private ListView listFavorites;
     private TextView tvStatus;
-    private Button btnAdd;
 
     private ArrayAdapter<String> favoriteAdapter;
 
     private final ArrayList<String> favorites =
             new ArrayList<>();
-
-    private final String[] cities = {
-            "台北市",
-            "新北市",
-            "桃園市",
-            "新竹市",
-            "台中市",
-            "彰化市",
-            "台南市",
-            "高雄市",
-            "花蓮市",
-            "台東市"
-    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -80,43 +62,14 @@ public class FavoriteActivity extends AppCompatActivity {
                     return insets;
                 });
 
-        spinnerFavorite = findViewById(R.id.spinnerFavorite);
         listFavorites = findViewById(R.id.listFavorites);
         tvStatus = findViewById(R.id.tvStatus);
-        btnAdd = findViewById(R.id.btnAdd);
 
         Button btnBack = findViewById(R.id.btnBack);
-
-        btnAdd.setEnabled(false);
 
         // 初始化 Firebase
         auth = FirebaseAuth.getInstance();
         db = FirebaseFirestore.getInstance();
-
-        // 城市選擇器
-        ArrayAdapter<String> cityAdapter =
-                new ArrayAdapter<>(
-                        this,
-                        android.R.layout.simple_spinner_item,
-                        cities);
-
-        cityAdapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item);
-
-        spinnerFavorite.setAdapter(cityAdapter);
-
-        String selectedCity =
-                getIntent().getStringExtra("city");
-
-        for (int i = 0; i < cities.length; i++) {
-
-            if (cities[i].equals(selectedCity)) {
-
-                spinnerFavorite.setSelection(i);
-
-                break;
-            }
-        }
 
         // 收藏城市列表
         favoriteAdapter = new ArrayAdapter<>(
@@ -125,8 +78,6 @@ public class FavoriteActivity extends AppCompatActivity {
                 favorites);
 
         listFavorites.setAdapter(favoriteAdapter);
-
-        btnAdd.setOnClickListener(v -> addFavorite());
 
         btnBack.setOnClickListener(v -> finish());
 
@@ -189,52 +140,7 @@ public class FavoriteActivity extends AppCompatActivity {
 
         tvStatus.setText("Firebase 已連線");
 
-        btnAdd.setEnabled(true);
-
         loadFavorites();
-    }
-
-    // 新增收藏城市
-    private void addFavorite() {
-
-        if (favoritesRef == null) {
-            return;
-        }
-
-        String city =
-                spinnerFavorite.getSelectedItem().toString();
-
-        Map<String, Object> data = new HashMap<>();
-
-        data.put("city", city);
-
-        btnAdd.setEnabled(false);
-
-        favoritesRef.document(city)
-                .set(data)
-                .addOnSuccessListener(this, unused -> {
-
-                    btnAdd.setEnabled(true);
-
-                    Toast.makeText(
-                            this,
-                            city + " 收藏成功",
-                            Toast.LENGTH_SHORT
-                    ).show();
-
-                    loadFavorites();
-
-                })
-                .addOnFailureListener(this, e -> {
-
-                    btnAdd.setEnabled(true);
-
-                    Toast.makeText(
-                            this,
-                            "收藏失敗：" + e.getMessage(),
-                            Toast.LENGTH_LONG
-                    ).show();
-                });
     }
 
     // 讀取收藏城市

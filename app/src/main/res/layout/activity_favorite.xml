@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -12,57 +13,58 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="♥ 我的收藏城市"
-        android:textSize="28sp"
+        android:textSize="26sp"
         android:textStyle="bold"
         android:textColor="#173B68"
         android:gravity="center"
-        android:layout_marginBottom="16dp"/>
+        android:layout_marginBottom="8dp"/>
 
     <TextView
         android:id="@+id/tvStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="正在連線 Firebase..."
-        android:textColor="#475569"
-        android:textSize="16sp"
-        android:gravity="center"/>
-
-    <Spinner
-        android:id="@+id/spinnerFavorite"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"/>
-
-    <Button
-        android:id="@+id/btnAdd"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="新增收藏城市"
-        android:backgroundTint="#3476C5"/>
+        android:textColor="#4B6B94"
+        android:textSize="15sp"
+        android:gravity="center"
+        android:layout_marginBottom="6dp"/>
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="點擊收藏項目即可刪除"
-        android:textSize="14sp"
-        android:textColor="#475569"
+        android:text="點擊收藏項目即可移除（請於首頁一鍵收藏城市）"
+        android:textSize="13sp"
+        android:textColor="#64748B"
         android:gravity="center"
-        android:padding="12dp"/>
+        android:layout_marginBottom="14dp"/>
 
-    <ListView
-        android:id="@+id/listFavorites"
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="#FFFFFF"
-        android:divider="#D5E3F5"
-        android:dividerHeight="2dp"/>
+        app:cardBackgroundColor="#FFFFFF"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="3dp"
+        app:strokeWidth="0dp">
 
-    <Button
+        <ListView
+            android:id="@+id/listFavorites"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="#E2E8F0"
+            android:dividerHeight="1dp"
+            android:padding="4dp"/>
+
+    </com.google.android.material.card.MaterialCardView>
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnBack"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="52dp"
         android:text="返回首頁"
+        android:textSize="15sp"
         android:backgroundTint="#3476C5"
-        android:layout_marginTop="12dp"/>
+        android:layout_marginTop="16dp"
+        app:cornerRadius="14dp"/>
 
 </LinearLayout>

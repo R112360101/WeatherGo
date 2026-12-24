@@ -1,6 +1,7 @@
 package com.example.weathergo;
 
 import android.Manifest;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.content.Intent;
 import android.view.View;
@@ -22,8 +23,18 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.airbnb.lottie.LottieAnimationView;
+import com.google.android.material.button.MaterialButton;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.CollectionReference;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.QueryDocumentSnapshot;
 
 import org.json.JSONObject;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -33,15 +44,22 @@ public class MainActivity extends AppCompatActivity {
     private Spinner spinnerCity;
 
     private TextView tvTemperature;
+    private TextView tvActualTemperature;
     private TextView tvWeather;
     private TextView tvDetails;
 
     private LottieAnimationView weatherAnimation;
 
     private Button btnLocate;
+    private MaterialButton btnToggleFavorite;
     private Button btnForecast;
     private Button btnAdvice;
     private Button btnFavorite;
+
+    private FirebaseAuth auth;
+    private FirebaseFirestore db;
+    private CollectionReference favoritesRef;
+    private final Set<String> favoriteCities = new HashSet<>();
 
     private JSONObject weatherData;
 
@@ -144,6 +162,7 @@ public class MainActivity extends AppCompatActivity {
         spinnerCity = findViewById(R.id.spinnerCity);
 
         tvTemperature = findViewById(R.id.tvTemperature);
+        tvActualTemperature = findViewById(R.id.tvActualTemperature);
         tvWeather = findViewById(R.id.tvWeather);
         tvDetails = findViewById(R.id.tvDetails);
 
@@ -151,9 +170,14 @@ public class MainActivity extends AppCompatActivity {
                 findViewById(R.id.weatherAnimation);
 
         btnLocate = findViewById(R.id.btnLocate);
+        btnToggleFavorite = findViewById(R.id.btnToggleFavorite);
         btnForecast = findViewById(R.id.btnForecast);
         btnAdvice = findViewById(R.id.btnAdvice);
         btnFavorite = findViewById(R.id.btnFavorite);
+
+        auth = FirebaseAuth.getInstance();
+        db = FirebaseFirestore.getInstance();
+        connectFavoriteDatabase();
 
         // 城市下拉選單
         ArrayAdapter<String> adapter =
@@ -198,6 +222,9 @@ public class MainActivity extends AppCompatActivity {
 
         // 使用目前位置（GPS）
         btnLocate.setOnClickListener(v -> requestGpsWeather());
+
+        // 一鍵收藏 / 取消收藏目前城市
+        btnToggleFavorite.setOnClickListener(v -> toggleCurrentCityFavorite());
 
         // 七日預報
         btnForecast.setOnClickListener(v -> showForecast());
@@ -317,6 +344,15 @@ public class MainActivity extends AppCompatActivity {
                                 "precipitation_probability_max")
                         .optInt(0, -1);
 
+                String sunriseRaw = daily.has("sunrise")
+                        ? daily.getJSONArray("sunrise").optString(0, "")
+                        : "";
+                String sunsetRaw = daily.has("sunset")
+                        ? daily.getJSONArray("sunset").optString(0, "")
+                        : "";
+                String sunriseTime = formatTimeOnly(sunriseRaw);
+                String sunsetTime = formatTimeOnly(sunsetRaw);
+
                 runOnUiThread(() -> {
 
                     if (isFinishing() || isDestroyed()) {
@@ -327,8 +363,12 @@ public class MainActivity extends AppCompatActivity {
                     temperature = temp;
                     rainProbability = rain;
                     loadedCity = city;
+                    updateFavoriteButtonState();
 
-                    tvTemperature.setText(temp + "°C");
+                    tvTemperature.setText(feelsLike + "°C");
+
+                    tvActualTemperature.setText(
+                            "實際氣溫：" + temp + "°C");
 
                     tvWeather.setText(
                             city + "・" + getWeatherName(code));
@@ -342,8 +382,8 @@ public class MainActivity extends AppCompatActivity {
                     tvDetails.setText(
                             "濕度：" + humidity + "%\n"
                                     + "風速：" + wind + " km/h\n"
-                                    + "體感溫度：" + feelsLike + "°C\n"
-                                    + "今日最高降雨機率：" + rainText
+                                    + "今日最高降雨機率：" + rainText + "\n"
+                                    + "日出：" + sunriseTime + "  ｜  日落：" + sunsetTime
                     );
 
                     setControlsEnabled(true);
@@ -366,6 +406,8 @@ public class MainActivity extends AppCompatActivity {
                     weatherData = null;
 
                     tvTemperature.setText("--°C");
+
+                    tvActualTemperature.setText("實際氣溫：--°C");
 
                     weatherAnimation.setAnimation(
                             R.raw.weather_cloudy);
@@ -455,6 +497,98 @@ public class MainActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
+    // 連線 Firebase 並即時同步收藏城市集合
+    private void connectFavoriteDatabase() {
+        if (auth.getCurrentUser() != null) {
+            listenFavorites();
+        } else {
+            auth.signInAnonymously()
+                    .addOnSuccessListener(this, result -> listenFavorites());
+        }
+    }
+
+    private void listenFavorites() {
+        if (auth.getCurrentUser() == null) {
+            return;
+        }
+        String uid = auth.getCurrentUser().getUid();
+        favoritesRef = db.collection("users")
+                .document(uid)
+                .collection("favorites");
+
+        favoritesRef.addSnapshotListener(this, (snapshots, e) -> {
+            if (e != null || snapshots == null) {
+                return;
+            }
+            favoriteCities.clear();
+            for (QueryDocumentSnapshot doc : snapshots) {
+                String city = doc.getString("city");
+                if (city != null) {
+                    favoriteCities.add(city);
+                }
+            }
+            updateFavoriteButtonState();
+        });
+    }
+
+    private String getCurrentCityName() {
+        if (loadedCity != null && !loadedCity.isEmpty()) {
+            return loadedCity;
+        }
+        return spinnerCity.getSelectedItem().toString();
+    }
+
+    private void updateFavoriteButtonState() {
+        if (btnToggleFavorite == null) {
+            return;
+        }
+        boolean isFav = favoriteCities.contains(getCurrentCityName());
+        if (isFav) {
+            btnToggleFavorite.setIconResource(android.R.drawable.btn_star_big_on);
+            btnToggleFavorite.setBackgroundTintList(ColorStateList.valueOf(0xFFFFB703));
+            btnToggleFavorite.setIconTint(ColorStateList.valueOf(0xFFFFFFFF));
+        } else {
+            btnToggleFavorite.setIconResource(android.R.drawable.btn_star_big_off);
+            btnToggleFavorite.setBackgroundTintList(ColorStateList.valueOf(0xFFE2E8F0));
+            btnToggleFavorite.setIconTint(ColorStateList.valueOf(0xFF173B68));
+        }
+    }
+
+    private void toggleCurrentCityFavorite() {
+        if (favoritesRef == null) {
+            Toast.makeText(this, "正在連線收藏資料庫，請稍後再試", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String city = getCurrentCityName();
+        btnToggleFavorite.setEnabled(false);
+
+        if (favoriteCities.contains(city)) {
+            favoritesRef.document(city)
+                    .delete()
+                    .addOnSuccessListener(this, unused -> {
+                        btnToggleFavorite.setEnabled(true);
+                        Toast.makeText(this, "已取消收藏 " + city, Toast.LENGTH_SHORT).show();
+                    })
+                    .addOnFailureListener(this, e -> {
+                        btnToggleFavorite.setEnabled(true);
+                        Toast.makeText(this, "取消收藏失敗：" + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    });
+        } else {
+            Map<String, Object> data = new HashMap<>();
+            data.put("city", city);
+            favoritesRef.document(city)
+                    .set(data)
+                    .addOnSuccessListener(this, unused -> {
+                        btnToggleFavorite.setEnabled(true);
+                        Toast.makeText(this, "已收藏 " + city, Toast.LENGTH_SHORT).show();
+                    })
+                    .addOnFailureListener(this, e -> {
+                        btnToggleFavorite.setEnabled(true);
+                        Toast.makeText(this, "收藏失敗：" + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    });
+        }
+    }
+
     // 開啟 Firebase 收藏頁面
     private void showFavorites() {
 
@@ -469,6 +603,18 @@ public class MainActivity extends AppCompatActivity {
         );
 
         startActivity(intent);
+    }
+
+    // 擷取 ISO 時間字串中的 HH:mm
+    private String formatTimeOnly(String isoTime) {
+        if (isoTime == null || isoTime.isEmpty()) {
+            return "--";
+        }
+        int tIndex = isoTime.indexOf('T');
+        if (tIndex >= 0 && tIndex + 1 < isoTime.length()) {
+            return isoTime.substring(tIndex + 1);
+        }
+        return isoTime;
     }
 
     // 天氣代碼轉換成中文

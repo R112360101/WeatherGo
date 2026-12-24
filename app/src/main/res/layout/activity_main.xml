@@ -15,107 +15,222 @@
         android:background="#E5EFFF"
         android:padding="20dp">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <TextView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="WeatherGo"
-            android:textSize="32sp"
-            android:textStyle="bold"
-            android:textColor="#173B68"
-            android:gravity="center"
-            android:layout_marginBottom="16dp"/>
+            android:orientation="vertical">
 
-        <Spinner
-            android:id="@+id/spinnerCity"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"/>
+            <!-- 頂部工具列：標題 + GPS 定位 + 收藏城市 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="12dp">
 
-        <com.airbnb.lottie.LottieAnimationView
-            android:id="@+id/weatherAnimation"
-            android:layout_width="match_parent"
-            android:layout_height="150dp"
-            android:layout_gravity="center"
-            android:scaleType="fitCenter"
-            app:lottie_autoPlay="true"
-            app:lottie_loop="true"
-            app:lottie_rawRes="@raw/weather_cloudy"/>
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="WeatherGo"
+                    android:textSize="26sp"
+                    android:textStyle="bold"
+                    android:textColor="#173B68"/>
 
-        <ProgressBar
-            android:id="@+id/progressBar"
-            style="?android:attr/progressBarStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="4dp"
-            android:visibility="gone"/>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnLocate"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:text="定位"
+                    android:textSize="13sp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:minWidth="0dp"
+                    android:layout_marginEnd="8dp"
+                    android:backgroundTint="#2B8A6E"
+                    app:cornerRadius="20dp"
+                    app:icon="@android:drawable/ic_menu_mylocation"
+                    app:iconSize="16dp"
+                    app:iconPadding="4dp"/>
 
-        <TextView
-            android:id="@+id/tvTemperature"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="--°C"
-            android:textSize="52sp"
-            android:textStyle="bold"
-            android:textColor="#173B68"
-            android:gravity="center"/>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnFavorite"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:text="收藏"
+                    android:textSize="13sp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:minWidth="0dp"
+                    android:backgroundTint="#3476C5"
+                    app:cornerRadius="20dp"
+                    app:icon="@android:drawable/btn_star_big_off"
+                    app:iconSize="16dp"
+                    app:iconPadding="4dp"/>
 
-        <TextView
-            android:id="@+id/tvWeather"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="尚未查詢天氣"
-            android:textSize="22sp"
-            android:textColor="#173B68"
-            android:gravity="center"
-            android:layout_marginBottom="16dp"/>
+            </LinearLayout>
 
-        <TextView
-            android:id="@+id/tvDetails"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="濕度：--\n風速：--\n體感溫度：--\n今日降雨機率：--"
-            android:textSize="18sp"
-            android:textColor="#173B68"
-            android:background="#FFFFFF"
-            android:padding="16dp"
-            android:lineSpacingExtra="8dp"
-            android:layout_marginBottom="12dp"/>
+            <!-- 城市下拉選單卡片 + 一鍵收藏按鈕 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="16dp">
 
-        <Button
-            android:id="@+id/btnLocate"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="使用目前位置（GPS）"
-            android:backgroundTint="#2B8A6E"/>
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="10dp"
+                    app:cardBackgroundColor="#FFFFFF"
+                    app:cardCornerRadius="14dp"
+                    app:cardElevation="2dp"
+                    app:strokeWidth="0dp">
 
-        <Button
-            android:id="@+id/btnForecast"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="未來七日預報"
-            android:backgroundTint="#3476C5"/>
+                    <Spinner
+                        android:id="@+id/spinnerCity"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"/>
 
-        <Button
-            android:id="@+id/btnAdvice"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="今日穿搭建議"
-            android:backgroundTint="#3476C5"/>
+                </com.google.android.material.card.MaterialCardView>
 
-        <Button
-            android:id="@+id/btnFavorite"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="收藏城市"
-            android:backgroundTint="#3476C5"/>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnToggleFavorite"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:insetLeft="0dp"
+                    android:insetTop="0dp"
+                    android:insetRight="0dp"
+                    android:insetBottom="0dp"
+                    android:padding="0dp"
+                    android:contentDescription="收藏或取消收藏目前城市"
+                    android:backgroundTint="#E2E8F0"
+                    app:cornerRadius="24dp"
+                    app:icon="@android:drawable/btn_star_big_off"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="22dp"
+                    app:iconTint="#173B68"/>
 
-    </LinearLayout>
+            </LinearLayout>
+
+            <!-- 中段核心視覺區：動畫 + 體感溫度 + 實際氣溫 + 天氣狀態 -->
+            <com.airbnb.lottie.LottieAnimationView
+                android:id="@+id/weatherAnimation"
+                android:layout_width="match_parent"
+                android:layout_height="150dp"
+                android:layout_gravity="center"
+                android:scaleType="fitCenter"
+                app:lottie_autoPlay="true"
+                app:lottie_loop="true"
+                app:lottie_rawRes="@raw/weather_cloudy"/>
+
+            <ProgressBar
+                android:id="@+id/progressBar"
+                style="?android:attr/progressBarStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="4dp"
+                android:visibility="gone"/>
+
+            <TextView
+                android:id="@+id/tvFeelsLikeLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="體感溫度"
+                android:textSize="14sp"
+                android:textColor="#4B6B94"
+                android:gravity="center"
+                android:layout_marginTop="4dp"/>
+
+            <TextView
+                android:id="@+id/tvTemperature"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="--°C"
+                android:textSize="56sp"
+                android:textStyle="bold"
+                android:textColor="#173B68"
+                android:gravity="center"/>
+
+            <TextView
+                android:id="@+id/tvActualTemperature"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="實際氣溫：--°C"
+                android:textSize="16sp"
+                android:textColor="#4B6B94"
+                android:gravity="center"
+                android:layout_marginBottom="4dp"/>
+
+            <TextView
+                android:id="@+id/tvWeather"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="尚未查詢天氣"
+                android:textSize="20sp"
+                android:textColor="#173B68"
+                android:gravity="center"
+                android:layout_marginBottom="20dp"/>
+
+            <!-- 底部資訊卡片：濕度、風速、降雨機率、日出日落 -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                app:cardBackgroundColor="#FFFFFF"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="3dp"
+                app:strokeWidth="0dp">
+
+                <TextView
+                    android:id="@+id/tvDetails"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="濕度：--\n風速：--\n今日最高降雨機率：--\n日出：--  ｜  日落：--"
+                    android:textSize="17sp"
+                    android:textColor="#173B68"
+                    android:padding="18dp"
+                    android:lineSpacingExtra="8dp"/>
+
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 底部主要功能按鈕：七日預報 + 穿搭建議 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnForecast"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1"
+                    android:text="未來七日預報"
+                    android:textSize="15sp"
+                    android:layout_marginEnd="6dp"
+                    android:backgroundTint="#3476C5"
+                    app:cornerRadius="14dp"/>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAdvice"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1"
+                    android:text="今日穿搭建議"
+                    android:textSize="15sp"
+                    android:layout_marginStart="6dp"
+                    android:backgroundTint="#3476C5"
+                    app:cornerRadius="14dp"/>
+
+            </LinearLayout>
+
+        </LinearLayout>
 
     </ScrollView>
 
