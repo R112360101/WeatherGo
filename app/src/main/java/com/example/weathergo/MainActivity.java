@@ -4,6 +4,7 @@ import android.Manifest;
 import android.os.Bundle;
 import android.content.Intent;
 import android.view.View;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.ProgressBar;
@@ -37,7 +38,6 @@ public class MainActivity extends AppCompatActivity {
 
     private LottieAnimationView weatherAnimation;
 
-    private Button btnSearch;
     private Button btnLocate;
     private Button btnForecast;
     private Button btnAdvice;
@@ -50,6 +50,7 @@ public class MainActivity extends AppCompatActivity {
 
     private String loadedCity;
     private boolean isUsingGps = false;
+    private boolean isSpinnerInitialized = false;
 
     private final ActivityResultLauncher<String[]> locationPermissionLauncher =
             registerForActivityResult(
@@ -149,7 +150,6 @@ public class MainActivity extends AppCompatActivity {
         weatherAnimation =
                 findViewById(R.id.weatherAnimation);
 
-        btnSearch = findViewById(R.id.btnSearch);
         btnLocate = findViewById(R.id.btnLocate);
         btnForecast = findViewById(R.id.btnForecast);
         btnAdvice = findViewById(R.id.btnAdvice);
@@ -168,7 +168,23 @@ public class MainActivity extends AppCompatActivity {
         spinnerCity.setAdapter(adapter);
 
         // 預設台中市
-        spinnerCity.setSelection(4);
+        spinnerCity.setSelection(4, false);
+
+        // 切換城市時自動查詢天氣（跳過初始化時觸發的第一次事件）
+        spinnerCity.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (!isSpinnerInitialized) {
+                    isSpinnerInitialized = true;
+                    return;
+                }
+                loadWeather();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
 
         // 下拉刷新
         swipeRefresh.setColorSchemeColors(0xFF3476C5);
@@ -179,9 +195,6 @@ public class MainActivity extends AppCompatActivity {
                 loadWeather();
             }
         });
-
-        // 查詢天氣
-        btnSearch.setOnClickListener(v -> loadWeather());
 
         // 使用目前位置（GPS）
         btnLocate.setOnClickListener(v -> requestGpsWeather());
@@ -242,7 +255,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setControlsEnabled(boolean enabled) {
-        btnSearch.setEnabled(enabled);
         btnLocate.setEnabled(enabled);
         spinnerCity.setEnabled(enabled);
         progressBar.setVisibility(enabled ? View.GONE : View.VISIBLE);
@@ -383,7 +395,7 @@ public class MainActivity extends AppCompatActivity {
         if (weatherData == null
                 || (!isUsingGps && !spinnerCity.getSelectedItem()
                         .toString().equals(loadedCity))
-                || !btnSearch.isEnabled()) {
+                || !spinnerCity.isEnabled()) {
 
             Toast.makeText(
                     this,
