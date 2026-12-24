@@ -1,62 +1,56 @@
 package com.example.weathergo;
 
+import android.content.Intent;
 import android.os.Bundle;
-import android.widget.ArrayAdapter;
+import android.view.View;
 import android.widget.Button;
-import android.widget.ListView;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.app.AlertDialog;
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.recyclerview.widget.ItemTouchHelper;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.CollectionReference;
+import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
+import com.google.firebase.firestore.SetOptions;
+import com.google.firebase.firestore.WriteBatch;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class FavoriteActivity extends AppCompatActivity {
 
+    public static final String EXTRA_SELECTED_CITY = "selectedCity";
+
     private FirebaseAuth auth;
     private FirebaseFirestore db;
-
     private CollectionReference favoritesRef;
 
-    private Spinner spinnerFavorite;
-    private ListView listFavorites;
+    private RecyclerView rvFavorites;
     private TextView tvStatus;
-    private Button btnAdd;
+    private TextView tvEmpty;
 
-    private ArrayAdapter<String> favoriteAdapter;
+    private FavoriteAdapter favoriteAdapter;
+    private ItemTouchHelper itemTouchHelper;
 
-    private final ArrayList<String> favorites =
-            new ArrayList<>();
-
-    private final String[] cities = {
-            "台北市",
-            "新北市",
-            "桃園市",
-            "新竹市",
-            "台中市",
-            "彰化市",
-            "台南市",
-            "高雄市",
-            "花蓮市",
-            "台東市"
-    };
+    private final List<FavoriteCity> favorites = new ArrayList<>();
+    private boolean isDragging = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-
+        NightModeHelper.apply(this);
         super.onCreate(savedInstanceState);
 
         EdgeToEdge.enable(this);
@@ -64,245 +58,210 @@ public class FavoriteActivity extends AppCompatActivity {
 
         ViewCompat.setOnApplyWindowInsetsListener(
                 findViewById(R.id.main), (v, insets) -> {
-
-                    Insets bars = insets.getInsets(
-                            WindowInsetsCompat.Type.systemBars());
-
-                    int padding = (int) (20 *
-                            getResources().getDisplayMetrics().density);
-
+                    Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                    int padding = (int) (20 * getResources().getDisplayMetrics().density);
                     v.setPadding(
                             padding + bars.left,
                             padding + bars.top,
                             padding + bars.right,
                             padding + bars.bottom);
-
                     return insets;
                 });
 
-        spinnerFavorite = findViewById(R.id.spinnerFavorite);
-        listFavorites = findViewById(R.id.listFavorites);
+        rvFavorites = findViewById(R.id.rvFavorites);
         tvStatus = findViewById(R.id.tvStatus);
-        btnAdd = findViewById(R.id.btnAdd);
-
+        tvEmpty = findViewById(R.id.tvEmpty);
         Button btnBack = findViewById(R.id.btnBack);
 
-        btnAdd.setEnabled(false);
-
-        // 初始化 Firebase
         auth = FirebaseAuth.getInstance();
         db = FirebaseFirestore.getInstance();
 
-        // 城市選擇器
-        ArrayAdapter<String> cityAdapter =
-                new ArrayAdapter<>(
-                        this,
-                        android.R.layout.simple_spinner_item,
-                        cities);
-
-        cityAdapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item);
-
-        spinnerFavorite.setAdapter(cityAdapter);
-
-        String selectedCity =
-                getIntent().getStringExtra("city");
-
-        for (int i = 0; i < cities.length; i++) {
-
-            if (cities[i].equals(selectedCity)) {
-
-                spinnerFavorite.setSelection(i);
-
-                break;
+        favoriteAdapter = new FavoriteAdapter(favorites, new FavoriteAdapter.OnFavoriteInteractionListener() {
+            @Override
+            public void onItemClick(FavoriteCity item) {
+                Intent data = new Intent();
+                data.putExtra(EXTRA_SELECTED_CITY, item.city);
+                setResult(RESULT_OK, data);
+                finish();
             }
-        }
 
-        // 收藏城市列表
-        favoriteAdapter = new ArrayAdapter<>(
-                this,
-                android.R.layout.simple_list_item_1,
-                favorites);
+            @Override
+            public void onItemLongClick(FavoriteCity item) {
+                new AlertDialog.Builder(FavoriteActivity.this)
+                        .setTitle("刪除收藏")
+                        .setMessage("確定移除 " + item.city + "？")
+                        .setPositiveButton("刪除", (dialog, which) -> deleteFavorite(item.city))
+                        .setNegativeButton("取消", null)
+                        .show();
+            }
 
-        listFavorites.setAdapter(favoriteAdapter);
+            @Override
+            public void onStartDrag(RecyclerView.ViewHolder viewHolder) {
+                if (itemTouchHelper != null) {
+                    itemTouchHelper.startDrag(viewHolder);
+                }
+            }
+        });
 
-        btnAdd.setOnClickListener(v -> addFavorite());
+        rvFavorites.setLayoutManager(new LinearLayoutManager(this));
+        rvFavorites.setAdapter(favoriteAdapter);
+
+        // 停用長按拖曳，避免與「長按刪除」手勢衝突；改由右側上下括號圖示啟動拖曳
+        ItemTouchHelper.SimpleCallback dragCallback = new ItemTouchHelper.SimpleCallback(
+                ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0) {
+
+            @Override
+            public boolean isLongPressDragEnabled() {
+                return false;
+            }
+
+            @Override
+            public boolean onMove(@NonNull RecyclerView recyclerView,
+                                  @NonNull RecyclerView.ViewHolder viewHolder,
+                                  @NonNull RecyclerView.ViewHolder target) {
+                int from = viewHolder.getBindingAdapterPosition();
+                int to = target.getBindingAdapterPosition();
+                if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) {
+                    return false;
+                }
+                isDragging = true;
+                favoriteAdapter.moveItem(from, to);
+                return true;
+            }
+
+            @Override
+            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
+                // 不使用滑動刪除
+            }
+
+            @Override
+            public void clearView(@NonNull RecyclerView recyclerView,
+                                  @NonNull RecyclerView.ViewHolder viewHolder) {
+                super.clearView(recyclerView, viewHolder);
+                if (isDragging) {
+                    isDragging = false;
+                    favoriteAdapter.refreshOrderBadges();
+                    persistOrderToFirestore();
+                }
+            }
+        };
+
+        itemTouchHelper = new ItemTouchHelper(dragCallback);
+        itemTouchHelper.attachToRecyclerView(rvFavorites);
 
         btnBack.setOnClickListener(v -> finish());
-
-        // 點擊城市，詢問是否刪除
-        listFavorites.setOnItemClickListener(
-                (parent, view, position, id) -> {
-
-                    String city = favorites.get(position);
-
-                    new AlertDialog.Builder(this)
-                            .setTitle("刪除收藏")
-                            .setMessage("確定移除 " + city + "？")
-                            .setPositiveButton(
-                                    "刪除",
-                                    (dialog, which) ->
-                                            deleteFavorite(city))
-                            .setNegativeButton("取消", null)
-                            .show();
-                });
 
         connectFirebase();
     }
 
-    // Firebase 匿名登入
     private void connectFirebase() {
-
         if (auth.getCurrentUser() != null) {
-
             initializeDatabase();
-
         } else {
-
             auth.signInAnonymously()
                     .addOnSuccessListener(this, result -> initializeDatabase())
                     .addOnFailureListener(this, e -> {
-
                         tvStatus.setText("Firebase 登入失敗");
-
-                        Toast.makeText(
-                                this,
-                                e.getMessage(),
-                                Toast.LENGTH_LONG
-                        ).show();
+                        Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
                     });
         }
     }
 
-    // 建立使用者專屬資料庫路徑
     private void initializeDatabase() {
-
         if (auth.getCurrentUser() == null) {
             return;
         }
-
         String uid = auth.getCurrentUser().getUid();
-
         favoritesRef = db.collection("users")
                 .document(uid)
                 .collection("favorites");
-
         tvStatus.setText("Firebase 已連線");
-
-        btnAdd.setEnabled(true);
-
-        loadFavorites();
+        listenFavorites();
     }
 
-    // 新增收藏城市
-    private void addFavorite() {
-
+    private void listenFavorites() {
         if (favoritesRef == null) {
             return;
         }
+        favoritesRef.addSnapshotListener(this, (snapshots, e) -> {
+            if (e != null) {
+                tvStatus.setText("收藏資料讀取失敗");
+                Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (snapshots == null || isDragging) {
+                return;
+            }
 
-        String city =
-                spinnerFavorite.getSelectedItem().toString();
+            List<FavoriteCity> loaded = new ArrayList<>();
+            for (QueryDocumentSnapshot document : snapshots) {
+                FavoriteCity fav = FavoriteCity.fromDocument(document);
+                if (fav != null) {
+                    loaded.add(fav);
+                }
+            }
+            FavoriteCity.sortList(loaded);
 
-        Map<String, Object> data = new HashMap<>();
-
-        data.put("city", city);
-
-        btnAdd.setEnabled(false);
-
-        favoritesRef.document(city)
-                .set(data)
-                .addOnSuccessListener(this, unused -> {
-
-                    btnAdd.setEnabled(true);
-
-                    Toast.makeText(
-                            this,
-                            city + " 收藏成功",
-                            Toast.LENGTH_SHORT
-                    ).show();
-
-                    loadFavorites();
-
-                })
-                .addOnFailureListener(this, e -> {
-
-                    btnAdd.setEnabled(true);
-
-                    Toast.makeText(
-                            this,
-                            "收藏失敗：" + e.getMessage(),
-                            Toast.LENGTH_LONG
-                    ).show();
-                });
+            favorites.clear();
+            favorites.addAll(loaded);
+            favoriteAdapter.refreshOrderBadges();
+            updateStatusAndEmptyState();
+        });
     }
 
-    // 讀取收藏城市
-    private void loadFavorites() {
+    private void updateStatusAndEmptyState() {
+        tvStatus.setText("目前收藏 " + favorites.size() + " 個城市");
+        boolean isEmpty = favorites.isEmpty();
+        tvEmpty.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
+        rvFavorites.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+    }
 
-        if (favoritesRef == null) {
+    private void persistOrderToFirestore() {
+        if (favoritesRef == null || favorites.isEmpty()) {
             return;
         }
-
-        favoritesRef.get()
-                .addOnSuccessListener(this, query -> {
-
-                    favorites.clear();
-
-                    for (QueryDocumentSnapshot document : query) {
-
-                        String city = document.getString("city");
-
-                        if (city != null) {
-                            favorites.add(city);
-                        }
-                    }
-
-                    favoriteAdapter.notifyDataSetChanged();
-
-                    tvStatus.setText(
-                            "目前收藏 " + favorites.size() + " 個城市");
-
-                })
-                .addOnFailureListener(this, e -> {
-
-                    tvStatus.setText("收藏資料讀取失敗");
-
-                    Toast.makeText(
-                            this,
-                            e.getMessage(),
-                            Toast.LENGTH_LONG
-                    ).show();
-                });
+        WriteBatch batch = db.batch();
+        for (int i = 0; i < favorites.size(); i++) {
+            FavoriteCity item = favorites.get(i);
+            item.order = i;
+            Map<String, Object> updates = new HashMap<>();
+            updates.put("city", item.city);
+            updates.put("order", i);
+            batch.set(favoritesRef.document(item.city), updates, SetOptions.merge());
+        }
+        batch.commit()
+                .addOnSuccessListener(this, unused ->
+                        Toast.makeText(this, "已更新收藏排序", Toast.LENGTH_SHORT).show())
+                .addOnFailureListener(this, e ->
+                        Toast.makeText(this, "排序儲存失敗：" + e.getMessage(), Toast.LENGTH_LONG).show());
     }
 
-    // 刪除收藏城市
     private void deleteFavorite(String city) {
-
         if (favoritesRef == null) {
             return;
         }
-
         favoritesRef.document(city)
                 .delete()
                 .addOnSuccessListener(this, unused -> {
-
-                    Toast.makeText(
-                            this,
-                            "已移除 " + city,
-                            Toast.LENGTH_SHORT
-                    ).show();
-
-                    loadFavorites();
-
+                    Toast.makeText(this, "已移除 " + city, Toast.LENGTH_SHORT).show();
+                    // 重新整理剩餘項目的排序索引
+                    List<FavoriteCity> remaining = new ArrayList<>();
+                    for (FavoriteCity fav : favorites) {
+                        if (!fav.city.equals(city)) {
+                            remaining.add(fav);
+                        }
+                    }
+                    if (!remaining.isEmpty()) {
+                        WriteBatch batch = db.batch();
+                        for (int i = 0; i < remaining.size(); i++) {
+                            Map<String, Object> updates = new HashMap<>();
+                            updates.put("order", i);
+                            batch.set(favoritesRef.document(remaining.get(i).city), updates, SetOptions.merge());
+                        }
+                        batch.commit();
+                    }
                 })
-                .addOnFailureListener(this, e -> {
-
-                    Toast.makeText(
-                            this,
-                            "刪除失敗：" + e.getMessage(),
-                            Toast.LENGTH_LONG
-                    ).show();
-                });
+                .addOnFailureListener(this, e ->
+                        Toast.makeText(this, "刪除失敗：" + e.getMessage(), Toast.LENGTH_LONG).show());
     }
 }

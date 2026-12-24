@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <com.airbnb.lottie.LottieAnimationView
+        android:id="@+id/pageWeatherAnimation"
+        android:layout_width="match_parent"
+        android:layout_height="135dp"
+        android:layout_gravity="center"
+        android:scaleType="fitCenter"
+        app:lottie_autoPlay="true"
+        app:lottie_loop="true"
+        app:lottie_rawRes="@raw/weather_cloudy"/>
+
+    <TextView
+        android:id="@+id/pageFeelsLikeLabel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="體感溫度"
+        android:textSize="14sp"
+        android:textColor="@color/text_secondary"
+        android:gravity="center"
+        android:layout_marginTop="2dp"/>
+
+    <TextView
+        android:id="@+id/pageTemperature"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="--°C"
+        android:textSize="52sp"
+        android:textStyle="bold"
+        android:textColor="@color/text_primary"
+        android:gravity="center"/>
+
+    <TextView
+        android:id="@+id/pageActualTemperature"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="實際氣溫：--°C"
+        android:textSize="15sp"
+        android:textColor="@color/text_secondary"
+        android:gravity="center"
+        android:layout_marginBottom="4dp"/>
+
+    <TextView
+        android:id="@+id/pageWeather"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="載入天氣中..."
+        android:textSize="19sp"
+        android:textColor="@color/text_primary"
+        android:gravity="center"
+        android:layout_marginBottom="14dp"/>
+
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="2dp"
+        android:layout_marginEnd="2dp"
+        android:layout_marginBottom="4dp"
+        app:cardBackgroundColor="@color/bg_card"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="3dp"
+        app:strokeWidth="0dp">
+
+        <TextView
+            android:id="@+id/pageDetails"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="濕度：--\n風速：--\n今日最高降雨機率：--\n今日最高紫外線：--\n日出：--  ｜  日落：--"
+            android:textSize="16sp"
+            android:textColor="@color/text_primary"
+            android:padding="16dp"
+            android:lineSpacingExtra="6dp"/>
+
+    </com.google.android.material.card.MaterialCardView>
+
+</LinearLayout>

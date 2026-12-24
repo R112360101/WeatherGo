@@ -1,68 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#E5EFFF"
+    android:background="@color/bg_screen"
     android:padding="20dp">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="♥ 我的收藏城市"
-        android:textSize="28sp"
+        android:textSize="26sp"
         android:textStyle="bold"
-        android:textColor="#173B68"
+        android:textColor="@color/text_primary"
         android:gravity="center"
-        android:layout_marginBottom="16dp"/>
+        android:layout_marginBottom="8dp"/>
 
     <TextView
         android:id="@+id/tvStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="正在連線 Firebase..."
-        android:textColor="#475569"
-        android:textSize="16sp"
-        android:gravity="center"/>
-
-    <Spinner
-        android:id="@+id/spinnerFavorite"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"/>
-
-    <Button
-        android:id="@+id/btnAdd"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="新增收藏城市"
-        android:backgroundTint="#3476C5"/>
+        android:textColor="@color/text_secondary"
+        android:textSize="15sp"
+        android:gravity="center"
+        android:layout_marginBottom="6dp"/>
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="點擊收藏項目即可刪除"
-        android:textSize="14sp"
-        android:textColor="#475569"
+        android:text="點擊查看天氣 ｜ 長按項目刪除 ｜ 按住右側 ↕ 上下拖曳排序"
+        android:textSize="13sp"
+        android:textColor="@color/text_body"
         android:gravity="center"
-        android:padding="12dp"/>
+        android:layout_marginBottom="14dp"/>
 
-    <ListView
-        android:id="@+id/listFavorites"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="#FFFFFF"
-        android:divider="#D5E3F5"
-        android:dividerHeight="2dp"/>
+        android:layout_weight="1">
 
-    <Button
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvFavorites"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:padding="4dp"/>
+
+        <TextView
+            android:id="@+id/tvEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:text="尚未收藏任何城市\n請在首頁點選星號加入收藏"
+            android:textSize="16sp"
+            android:textColor="@color/text_secondary"
+            android:lineSpacingExtra="6dp"
+            android:visibility="gone"/>
+
+    </FrameLayout>
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnBack"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="52dp"
         android:text="返回首頁"
+        android:textSize="15sp"
         android:backgroundTint="#3476C5"
-        android:layout_marginTop="12dp"/>
+        android:layout_marginTop="16dp"
+        app:cornerRadius="14dp"/>
 
 </LinearLayout>

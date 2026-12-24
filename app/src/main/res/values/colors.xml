@@ -2,4 +2,11 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="bg_screen">#E5EFFF</color>
+    <color name="bg_card">#FFFFFF</color>
+    <color name="text_primary">#173B68</color>
+    <color name="text_secondary">#4B6B94</color>
+    <color name="text_body">#475569</color>
+    <color name="divider_color">#E2E8F0</color>
+    <color name="btn_neutral_bg">#E2E8F0</color>
 </resources>

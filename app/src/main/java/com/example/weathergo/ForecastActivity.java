@@ -90,6 +90,7 @@ public class ForecastActivity extends AppCompatActivity {
                     daily.getJSONArray(
                             "precipitation_probability_max");
 
+            AppSettings settings = new AppSettings(this);
             ArrayList<String> forecastList = new ArrayList<>();
 
             for (int i = 0; i < dates.length(); i++) {
@@ -102,8 +103,8 @@ public class ForecastActivity extends AppCompatActivity {
                 String item =
                         dates.getString(i) + "\n"
                                 + getWeatherName(codes.getInt(i)) + "\n"
-                                + "最低溫：" + min.getDouble(i) + "°C  "
-                                + "最高溫：" + max.getDouble(i) + "°C\n"
+                                + "最低溫：" + settings.formatTemp(min.getDouble(i)) + "  "
+                                + "最高溫：" + settings.formatTemp(max.getDouble(i)) + "\n"
                                 + "降雨機率：" + rainText;
 
                 forecastList.add(item);

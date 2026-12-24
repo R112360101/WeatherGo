@@ -25,7 +25,10 @@ public class WeatherApi {
                         + "&daily=temperature_2m_max,"
                         + "temperature_2m_min,"
                         + "weather_code,"
-                        + "precipitation_probability_max"
+                        + "precipitation_probability_max,"
+                        + "uv_index_max,"
+                        + "sunrise,"
+                        + "sunset"
                         + "&timezone=Asia%2FTaipei"
                         + "&forecast_days=7";
 
