@@ -1,5 +1,6 @@
 package com.example.weathergo;
 
+import android.Manifest;
 import android.os.Bundle;
 import android.content.Intent;
 import android.widget.ArrayAdapter;
@@ -8,6 +9,8 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.activity.EdgeToEdge;
 import androidx.core.graphics.Insets;
@@ -29,6 +32,7 @@ public class MainActivity extends AppCompatActivity {
     private LottieAnimationView weatherAnimation;
 
     private Button btnSearch;
+    private Button btnLocate;
     private Button btnForecast;
     private Button btnAdvice;
     private Button btnFavorite;
@@ -39,6 +43,28 @@ public class MainActivity extends AppCompatActivity {
     private int rainProbability;
 
     private String loadedCity;
+    private boolean isUsingGps = false;
+
+    private final ActivityResultLauncher<String[]> locationPermissionLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.RequestMultiplePermissions(),
+                    result -> {
+                        Boolean fine = result.getOrDefault(
+                                Manifest.permission.ACCESS_FINE_LOCATION, false);
+                        Boolean coarse = result.getOrDefault(
+                                Manifest.permission.ACCESS_COARSE_LOCATION, false);
+
+                        if (Boolean.TRUE.equals(fine) || Boolean.TRUE.equals(coarse)) {
+                            fetchGpsWeather();
+                        } else {
+                            Toast.makeText(
+                                    this,
+                                    "未取得定位權限，改為查詢預設城市",
+                                    Toast.LENGTH_SHORT
+                            ).show();
+                            loadWeather();
+                        }
+                    });
 
     private final String[] cities = {
             "台北市",
@@ -116,6 +142,7 @@ public class MainActivity extends AppCompatActivity {
                 findViewById(R.id.weatherAnimation);
 
         btnSearch = findViewById(R.id.btnSearch);
+        btnLocate = findViewById(R.id.btnLocate);
         btnForecast = findViewById(R.id.btnForecast);
         btnAdvice = findViewById(R.id.btnAdvice);
         btnFavorite = findViewById(R.id.btnFavorite);
@@ -138,6 +165,9 @@ public class MainActivity extends AppCompatActivity {
         // 查詢天氣
         btnSearch.setOnClickListener(v -> loadWeather());
 
+        // 使用目前位置（GPS）
+        btnLocate.setOnClickListener(v -> requestGpsWeather());
+
         // 七日預報
         btnForecast.setOnClickListener(v -> showForecast());
 
@@ -147,11 +177,59 @@ public class MainActivity extends AppCompatActivity {
         // 收藏城市
         btnFavorite.setOnClickListener(v -> showFavorites());
 
-        // APP 開啟時自動查詢
-        loadWeather();
+        // APP 開啟時自動定位查詢，若無權限或失敗則 fallback 回預設城市
+        requestGpsWeather();
     }
 
-    // 查詢天氣 API
+    // 檢查並請求定位權限
+    private void requestGpsWeather() {
+        if (LocationHelper.hasLocationPermission(this)) {
+            fetchGpsWeather();
+        } else {
+            locationPermissionLauncher.launch(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+            });
+        }
+    }
+
+    // 透過 LocationHelper.kt 取得目前位置並查詢天氣
+    private void fetchGpsWeather() {
+        setControlsEnabled(false);
+        tvWeather.setText("正在取得目前位置...");
+
+        LocationHelper.fetchCurrentLocation(this, new LocationHelper.LocationCallback() {
+            @Override
+            public void onSuccess(double latitude, double longitude, String placeName) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                isUsingGps = true;
+                loadWeatherByCoords(latitude, longitude, placeName);
+            }
+
+            @Override
+            public void onError(String message) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                Toast.makeText(
+                        MainActivity.this,
+                        message + "，改為查詢預設城市",
+                        Toast.LENGTH_SHORT
+                ).show();
+                loadWeather();
+            }
+        });
+    }
+
+    private void setControlsEnabled(boolean enabled) {
+        btnSearch.setEnabled(enabled);
+        btnLocate.setEnabled(enabled);
+        spinnerCity.setEnabled(enabled);
+    }
+
+    // 依下拉選單查詢天氣 API
     private void loadWeather() {
 
         int position = spinnerCity.getSelectedItemPosition();
@@ -160,9 +238,15 @@ public class MainActivity extends AppCompatActivity {
         double longitude = longitudes[position];
 
         String city = cities[position];
+        isUsingGps = false;
 
-        btnSearch.setEnabled(false);
-        spinnerCity.setEnabled(false);
+        loadWeatherByCoords(latitude, longitude, city);
+    }
+
+    // 依經緯度查詢天氣 API
+    private void loadWeatherByCoords(double latitude, double longitude, String city) {
+
+        setControlsEnabled(false);
 
         tvWeather.setText("正在查詢天氣...");
 
@@ -228,8 +312,7 @@ public class MainActivity extends AppCompatActivity {
                                     + "今日最高降雨機率：" + rainText
                     );
 
-                    btnSearch.setEnabled(true);
-                    spinnerCity.setEnabled(true);
+                    setControlsEnabled(true);
 
                     Toast.makeText(
                             this,
@@ -253,14 +336,15 @@ public class MainActivity extends AppCompatActivity {
                     weatherAnimation.setAnimation(
                             R.raw.weather_cloudy);
 
+                    weatherAnimation.setRepeatCount(-1);
+
                     weatherAnimation.playAnimation();
 
                     tvDetails.setText("目前無天氣資料");
 
                     tvWeather.setText("天氣查詢失敗");
 
-                    btnSearch.setEnabled(true);
-                    spinnerCity.setEnabled(true);
+                    setControlsEnabled(true);
 
                     Toast.makeText(
                             this,
@@ -276,9 +360,9 @@ public class MainActivity extends AppCompatActivity {
     // 檢查目前是否具有有效天氣資料
     private boolean checkWeather() {
 
-        if (weatherData == null ||
-                !spinnerCity.getSelectedItem()
-                        .toString().equals(loadedCity)
+        if (weatherData == null
+                || (!isUsingGps && !spinnerCity.getSelectedItem()
+                        .toString().equals(loadedCity))
                 || !btnSearch.isEnabled()) {
 
             Toast.makeText(

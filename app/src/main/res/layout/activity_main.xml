@@ -79,6 +79,13 @@
             android:backgroundTint="#3476C5"/>
 
         <Button
+            android:id="@+id/btnLocate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="使用目前位置（GPS）"
+            android:backgroundTint="#2B8A6E"/>
+
+        <Button
             android:id="@+id/btnForecast"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
