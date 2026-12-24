@@ -1,8 +1,10 @@
 package com.example.weathergo;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -12,6 +14,7 @@ import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -26,8 +29,8 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+import androidx.viewpager2.widget.ViewPager2;
 
-import com.airbnb.lottie.LottieAnimationView;
 import com.google.android.material.button.MaterialButton;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.CollectionReference;
@@ -36,9 +39,10 @@ import com.google.firebase.firestore.QueryDocumentSnapshot;
 
 import org.json.JSONObject;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Locale;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -46,15 +50,12 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
     private SwipeRefreshLayout swipeRefresh;
     private ProgressBar progressBar;
-
     private Spinner spinnerCity;
 
-    private TextView tvTemperature;
-    private TextView tvActualTemperature;
-    private TextView tvWeather;
-    private TextView tvDetails;
-
-    private LottieAnimationView weatherAnimation;
+    private TextView tvPageIndicatorText;
+    private LinearLayout layoutPageDots;
+    private ViewPager2 weatherViewPager;
+    private WeatherPagerAdapter pagerAdapter;
 
     private Button btnLocate;
     private MaterialButton btnToggleFavorite;
@@ -71,22 +72,16 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private FirebaseAuth auth;
     private FirebaseFirestore db;
     private CollectionReference favoritesRef;
+
     private final Set<String> favoriteCities = new HashSet<>();
+    private final List<FavoriteCity> orderedFavorites = new ArrayList<>();
+    private final List<WeatherPageItem> pages = new ArrayList<>();
+    private final Map<String, JSONObject> cityWeatherCache = new HashMap<>();
 
-    private JSONObject weatherData;
-
-    private double temperature;
-    private double feelsLikeTemp = Double.NaN;
-    private double windSpeedValue = -1;
-    private double humidityValue = -1;
-    private double uvIndexValue = -1;
-    private double tempMaxValue = Double.NaN;
-    private double tempMinValue = Double.NaN;
-    private int rainProbability;
-
-    private String loadedCity;
     private boolean isUsingGps = false;
     private boolean isSpinnerInitialized = false;
+    private boolean suppressSpinnerSelection = false;
+    private String pendingJumpCity = null;
 
     private final ActivityResultLauncher<String[]> locationPermissionLauncher =
             registerForActivityResult(
@@ -105,48 +100,22 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                                     "未取得定位權限，改為查詢預設城市",
                                     Toast.LENGTH_SHORT
                             ).show();
-                            loadWeather();
+                            loadPrimarySelectedCity();
                         }
                     });
 
-    private final String[] cities = {
-            "台北市",
-            "新北市",
-            "桃園市",
-            "新竹市",
-            "台中市",
-            "彰化市",
-            "台南市",
-            "高雄市",
-            "花蓮市",
-            "台東市"
-    };
-
-    private final double[] latitudes = {
-            25.0330,
-            25.0169,
-            24.9937,
-            24.8138,
-            24.1477,
-            24.0756,
-            22.9999,
-            22.6273,
-            23.9911,
-            22.7583
-    };
-
-    private final double[] longitudes = {
-            121.5654,
-            121.4628,
-            121.3010,
-            120.9675,
-            120.6736,
-            120.5423,
-            120.2269,
-            120.3014,
-            121.6112,
-            121.1444
-    };
+    private final ActivityResultLauncher<Intent> favoriteActivityLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+                        if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                            String selectedCity = result.getData()
+                                    .getStringExtra(FavoriteActivity.EXTRA_SELECTED_CITY);
+                            if (selectedCity != null && !selectedCity.isEmpty()) {
+                                jumpToFavoriteCity(selectedCity);
+                            }
+                        }
+                    });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -158,19 +127,13 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
         ViewCompat.setOnApplyWindowInsetsListener(
                 findViewById(R.id.main), (v, insets) -> {
-
-                    Insets bars = insets.getInsets(
-                            WindowInsetsCompat.Type.systemBars());
-
-                    int padding = (int) (20 *
-                            getResources().getDisplayMetrics().density);
-
+                    Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                    int padding = (int) (20 * getResources().getDisplayMetrics().density);
                     v.setPadding(
                             padding + bars.left,
                             padding + bars.top,
                             padding + bars.right,
                             padding + bars.bottom);
-
                     return insets;
                 });
 
@@ -178,14 +141,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         swipeRefresh = findViewById(R.id.swipeRefresh);
         progressBar = findViewById(R.id.progressBar);
         spinnerCity = findViewById(R.id.spinnerCity);
-
-        tvTemperature = findViewById(R.id.tvTemperature);
-        tvActualTemperature = findViewById(R.id.tvActualTemperature);
-        tvWeather = findViewById(R.id.tvWeather);
-        tvDetails = findViewById(R.id.tvDetails);
-
-        weatherAnimation =
-                findViewById(R.id.weatherAnimation);
+        tvPageIndicatorText = findViewById(R.id.tvPageIndicatorText);
+        layoutPageDots = findViewById(R.id.layoutPageDots);
+        weatherViewPager = findViewById(R.id.weatherViewPager);
 
         btnLocate = findViewById(R.id.btnLocate);
         btnToggleFavorite = findViewById(R.id.btnToggleFavorite);
@@ -200,26 +158,54 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             lightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT);
         }
 
-        auth = FirebaseAuth.getInstance();
-        db = FirebaseFirestore.getInstance();
-        connectFavoriteDatabase();
+        // 初始化第 0 頁（目前位置／下拉選單主頁）
+        int defaultIdx = CityCatalog.DEFAULT_INDEX;
+        pages.add(new WeatherPageItem(
+                true,
+                CityCatalog.CITIES[defaultIdx],
+                CityCatalog.LATITUDES[defaultIdx],
+                CityCatalog.LONGITUDES[defaultIdx]
+        ));
+
+        pagerAdapter = new WeatherPagerAdapter(pages, settings);
+        weatherViewPager.setAdapter(pagerAdapter);
+        weatherViewPager.setOffscreenPageLimit(1);
+
+        weatherViewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+            @Override
+            public void onPageScrollStateChanged(int state) {
+                // 左右滑動期間停用下拉刷新，避免手勢衝突
+                swipeRefresh.setEnabled(state == ViewPager2.SCROLL_STATE_IDLE);
+            }
+
+            @Override
+            public void onPageSelected(int position) {
+                updatePageIndicator();
+                updateFavoriteButtonState();
+
+                if (position >= 0 && position < pages.size()) {
+                    WeatherPageItem page = pages.get(position);
+                    int cityIdx = CityCatalog.findCityIndex(page.city);
+                    if (cityIdx >= 0 && spinnerCity.getSelectedItemPosition() != cityIdx) {
+                        suppressSpinnerSelection = true;
+                        spinnerCity.setSelection(cityIdx, false);
+                    }
+                    if (!page.isPrimary && page.weatherJson == null && !page.isLoading) {
+                        loadWeatherForPage(page, false);
+                    }
+                }
+            }
+        });
 
         // 城市下拉選單
-        ArrayAdapter<String> adapter =
-                new ArrayAdapter<>(
-                        this,
-                        android.R.layout.simple_spinner_item,
-                        cities);
-
-        adapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item);
-
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this,
+                android.R.layout.simple_spinner_item,
+                CityCatalog.CITIES);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerCity.setAdapter(adapter);
+        spinnerCity.setSelection(defaultIdx, false);
 
-        // 預設台中市
-        spinnerCity.setSelection(4, false);
-
-        // 切換城市時自動查詢天氣（跳過初始化時觸發的第一次事件）
         spinnerCity.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
@@ -227,7 +213,19 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                     isSpinnerInitialized = true;
                     return;
                 }
-                loadWeather();
+                if (suppressSpinnerSelection) {
+                    suppressSpinnerSelection = false;
+                    return;
+                }
+                isUsingGps = false;
+                WeatherPageItem primary = pages.get(0);
+                primary.city = CityCatalog.CITIES[position];
+                primary.lat = CityCatalog.LATITUDES[position];
+                primary.lon = CityCatalog.LONGITUDES[position];
+                if (weatherViewPager.getCurrentItem() != 0) {
+                    weatherViewPager.setCurrentItem(0, true);
+                }
+                loadWeatherForPage(primary, true);
             }
 
             @Override
@@ -238,17 +236,23 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         // 下拉刷新
         swipeRefresh.setColorSchemeColors(0xFF3476C5);
         swipeRefresh.setOnRefreshListener(() -> {
-            if (isUsingGps) {
+            WeatherPageItem current = getCurrentPage();
+            if (current.isPrimary && isUsingGps) {
                 requestGpsWeather();
             } else {
-                loadWeather();
+                loadWeatherForPage(current, true);
             }
         });
 
         // 使用目前位置（GPS）
-        btnLocate.setOnClickListener(v -> requestGpsWeather());
+        btnLocate.setOnClickListener(v -> {
+            if (weatherViewPager.getCurrentItem() != 0) {
+                weatherViewPager.setCurrentItem(0, true);
+            }
+            requestGpsWeather();
+        });
 
-        // 一鍵收藏 / 取消收藏目前城市
+        // 一鍵收藏 / 取消收藏目前分頁城市
         btnToggleFavorite.setOnClickListener(v -> toggleCurrentCityFavorite());
 
         // 七日預報
@@ -257,7 +261,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         // 穿搭推薦
         btnAdvice.setOnClickListener(v -> showAdvice());
 
-        // 收藏城市
+        // 收藏城市管理頁面
         btnFavorite.setOnClickListener(v -> showFavorites());
 
         // 設定頁面
@@ -268,13 +272,22 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             DailyWeatherWorker.scheduleNext(this);
         }
 
-        // 先嘗試顯示上次離線快取，讓啟動畫面立即有資訊
-        tryShowCachedWeather(false);
+        // Firebase 即時同步收藏順序與清單
+        auth = FirebaseAuth.getInstance();
+        db = FirebaseFirestore.getInstance();
+        connectFavoriteDatabase();
+
+        updatePageIndicator();
+        updateFavoriteButtonState();
+
+        // 先顯示上次離線快取，讓啟動畫面立即有資訊
+        tryShowCachedWeatherForPrimary(false);
 
         // APP 開啟時自動定位查詢，若無權限或失敗則 fallback 回預設城市
         requestGpsWeather();
     }
 
+    @SuppressLint("NotifyDataSetChanged")
     @Override
     protected void onResume() {
         super.onResume();
@@ -284,9 +297,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 && settings.getAutoMode() == AppSettings.AUTO_LIGHT_SENSOR) {
             sensorManager.registerListener(this, lightSensor, SensorManager.SENSOR_DELAY_NORMAL);
         }
-        if (weatherData != null && loadedCity != null) {
-            renderWeatherJson(weatherData, loadedCity, false);
-        }
+        // 從設定頁返回後即時刷新所有分頁的溫度單位（°C / °F）
+        pagerAdapter.notifyDataSetChanged();
     }
 
     @Override
@@ -312,7 +324,25 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     public void onAccuracyChanged(Sensor sensor, int accuracy) {
     }
 
-    // 檢查並請求定位權限
+    private WeatherPageItem getCurrentPage() {
+        int pos = weatherViewPager.getCurrentItem();
+        if (pos >= 0 && pos < pages.size()) {
+            return pages.get(pos);
+        }
+        return pages.get(0);
+    }
+
+    private void jumpToFavoriteCity(String city) {
+        for (int i = 1; i < pages.size(); i++) {
+            if (city.equals(pages.get(i).city)) {
+                pendingJumpCity = null;
+                weatherViewPager.setCurrentItem(i, true);
+                return;
+            }
+        }
+        pendingJumpCity = city;
+    }
+
     private void requestGpsWeather() {
         if (LocationHelper.hasLocationPermission(this)) {
             fetchGpsWeather();
@@ -324,10 +354,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
     }
 
-    // 透過 LocationHelper.kt 取得目前位置並查詢天氣
     private void fetchGpsWeather() {
         setControlsEnabled(false);
-        tvWeather.setText("正在取得目前位置...");
+        WeatherPageItem primary = pages.get(0);
+        primary.isLoading = true;
+        pagerAdapter.notifyItemChanged(0);
 
         LocationHelper.fetchCurrentLocation(this, new LocationHelper.LocationCallback() {
             @Override
@@ -336,7 +367,12 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                     return;
                 }
                 isUsingGps = true;
-                loadWeatherByCoords(latitude, longitude, placeName);
+                primary.city = placeName;
+                primary.lat = latitude;
+                primary.lon = longitude;
+                updatePageIndicator();
+                updateFavoriteButtonState();
+                loadWeatherForPage(primary, true);
             }
 
             @Override
@@ -349,9 +385,22 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                         message + "，改為查詢預設城市",
                         Toast.LENGTH_SHORT
                 ).show();
-                loadWeather();
+                loadPrimarySelectedCity();
             }
         });
+    }
+
+    private void loadPrimarySelectedCity() {
+        int position = spinnerCity.getSelectedItemPosition();
+        if (position < 0 || position >= CityCatalog.CITIES.length) {
+            position = CityCatalog.DEFAULT_INDEX;
+        }
+        isUsingGps = false;
+        WeatherPageItem primary = pages.get(0);
+        primary.city = CityCatalog.CITIES[position];
+        primary.lat = CityCatalog.LATITUDES[position];
+        primary.lon = CityCatalog.LONGITUDES[position];
+        loadWeatherForPage(primary, true);
     }
 
     private void setControlsEnabled(boolean enabled) {
@@ -363,102 +412,103 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
     }
 
-    // 依下拉選單查詢天氣 API
-    private void loadWeather() {
+    private void loadWeatherForPage(WeatherPageItem page, boolean showResultToast) {
+        if (page == null) {
+            return;
+        }
+        final String targetCity = page.city;
+        final double lat = page.lat;
+        final double lon = page.lon;
+        final boolean isPrimary = page.isPrimary;
 
-        int position = spinnerCity.getSelectedItemPosition();
+        if (!isPrimary && !showResultToast) {
+            JSONObject cached = cityWeatherCache.get(targetCity);
+            if (cached != null) {
+                page.applyJson(cached, false);
+                notifyPageChanged(page);
+                return;
+            }
+        }
 
-        double latitude = latitudes[position];
-        double longitude = longitudes[position];
-
-        String city = cities[position];
-        isUsingGps = false;
-
-        loadWeatherByCoords(latitude, longitude, city);
-    }
-
-    // 依經緯度查詢天氣 API
-    private void loadWeatherByCoords(double latitude, double longitude, String city) {
-
-        setControlsEnabled(false);
-
-        tvWeather.setText("正在查詢天氣...");
+        page.isLoading = true;
+        page.isError = false;
+        notifyPageChanged(page);
+        if (page == getCurrentPage()) {
+            setControlsEnabled(false);
+        }
 
         new Thread(() -> {
-
             try {
-
-                JSONObject result =
-                        WeatherApi.getWeather(latitude, longitude);
-
-                JSONObject daily = result.getJSONObject("daily");
-                String sunriseRaw = daily.has("sunrise")
-                        ? daily.getJSONArray("sunrise").optString(0, "")
-                        : "";
-                String sunsetRaw = daily.has("sunset")
-                        ? daily.getJSONArray("sunset").optString(0, "")
-                        : "";
-                String sunriseTime = formatTimeOnly(sunriseRaw);
-                String sunsetTime = formatTimeOnly(sunsetRaw);
-
+                JSONObject result = WeatherApi.getWeather(lat, lon);
                 runOnUiThread(() -> {
-
                     if (isFinishing() || isDestroyed()) {
                         return;
                     }
+                    cityWeatherCache.put(targetCity, result);
+                    page.applyJson(result, false);
 
-                    settings.saveWeatherCache(
-                            city,
-                            latitude,
-                            longitude,
-                            result.toString(),
-                            sunriseTime,
-                            sunsetTime
-                    );
+                    if (isPrimary) {
+                        settings.saveWeatherCache(
+                                targetCity,
+                                lat,
+                                lon,
+                                result.toString(),
+                                page.sunriseTime,
+                                page.sunsetTime
+                        );
+                        NightModeHelper.apply(this);
+                    }
 
-                    renderWeatherJson(result, city, false);
-                    NightModeHelper.apply(this);
-                    setControlsEnabled(true);
-
-                    Toast.makeText(
-                            this,
-                            "天氣更新成功",
-                            Toast.LENGTH_SHORT
-                    ).show();
+                    notifyPageChanged(page);
+                    if (page == getCurrentPage()) {
+                        setControlsEnabled(true);
+                        updateFavoriteButtonState();
+                        if (showResultToast) {
+                            Toast.makeText(this, "天氣更新成功", Toast.LENGTH_SHORT).show();
+                        }
+                    } else if (swipeRefresh.isRefreshing()) {
+                        swipeRefresh.setRefreshing(false);
+                    }
                 });
-
             } catch (Exception e) {
-
                 runOnUiThread(() -> {
-
                     if (isFinishing() || isDestroyed()) {
                         return;
                     }
-
-                    boolean shownCache = tryShowCachedWeather(true);
-                    if (!shownCache) {
-                        weatherData = null;
-                        tvTemperature.setText("--°C");
-                        tvActualTemperature.setText("實際氣溫：--°C");
-                        weatherAnimation.setAnimation(R.raw.weather_cloudy);
-                        weatherAnimation.playAnimation();
-                        tvDetails.setText("目前無天氣資料");
-                        tvWeather.setText("天氣查詢失敗");
-                        Toast.makeText(
-                                this,
-                                "天氣查詢失敗，請確認網路連線",
-                                Toast.LENGTH_LONG
-                        ).show();
+                    page.isLoading = false;
+                    boolean shownCache = false;
+                    if (isPrimary) {
+                        shownCache = tryShowCachedWeatherForPrimary(showResultToast);
                     }
-
-                    setControlsEnabled(true);
+                    if (!shownCache) {
+                        page.isError = true;
+                        notifyPageChanged(page);
+                        if (page == getCurrentPage() && showResultToast) {
+                            Toast.makeText(
+                                    this,
+                                    "天氣查詢失敗，請確認網路連線",
+                                    Toast.LENGTH_LONG
+                            ).show();
+                        }
+                    }
+                    if (page == getCurrentPage()) {
+                        setControlsEnabled(true);
+                    } else if (swipeRefresh.isRefreshing()) {
+                        swipeRefresh.setRefreshing(false);
+                    }
                 });
             }
-
         }).start();
     }
 
-    private boolean tryShowCachedWeather(boolean showToast) {
+    private void notifyPageChanged(WeatherPageItem targetPage) {
+        int index = pages.indexOf(targetPage);
+        if (index >= 0) {
+            pagerAdapter.notifyItemChanged(index);
+        }
+    }
+
+    private boolean tryShowCachedWeatherForPrimary(boolean showToast) {
         String cachedJson = settings.getCachedJson();
         if (cachedJson == null || cachedJson.isEmpty()) {
             return false;
@@ -466,7 +516,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         try {
             JSONObject cachedObj = new JSONObject(cachedJson);
             String cachedCity = settings.getCachedCity();
-            renderWeatherJson(cachedObj, cachedCity, true);
+            WeatherPageItem primary = pages.get(0);
+            primary.city = cachedCity;
+            primary.applyJson(cachedObj, true);
+            pagerAdapter.notifyItemChanged(0);
+            updateFavoriteButtonState();
             if (showToast) {
                 Toast.makeText(this, "無法連線，已顯示離線快取", Toast.LENGTH_LONG).show();
             }
@@ -476,141 +530,45 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
     }
 
-    private void renderWeatherJson(JSONObject result, String city, boolean isOfflineCache) {
-        try {
-            JSONObject current = result.getJSONObject("current");
-            JSONObject daily = result.getJSONObject("daily");
-
-            double temp = current.getDouble("temperature_2m");
-            double humidity = current.getDouble("relative_humidity_2m");
-            double wind = current.getDouble("wind_speed_10m");
-            double feelsLike = current.getDouble("apparent_temperature");
-            int code = current.getInt("weather_code");
-
-            int rain = daily.getJSONArray("precipitation_probability_max").optInt(0, -1);
-            double uvIndex = daily.has("uv_index_max")
-                    ? daily.getJSONArray("uv_index_max").optDouble(0, -1)
-                    : -1;
-            double tempMax = daily.has("temperature_2m_max")
-                    ? daily.getJSONArray("temperature_2m_max").optDouble(0, Double.NaN)
-                    : Double.NaN;
-            double tempMin = daily.has("temperature_2m_min")
-                    ? daily.getJSONArray("temperature_2m_min").optDouble(0, Double.NaN)
-                    : Double.NaN;
-
-            String sunriseRaw = daily.has("sunrise")
-                    ? daily.getJSONArray("sunrise").optString(0, "")
-                    : "";
-            String sunsetRaw = daily.has("sunset")
-                    ? daily.getJSONArray("sunset").optString(0, "")
-                    : "";
-            String sunriseTime = formatTimeOnly(sunriseRaw);
-            String sunsetTime = formatTimeOnly(sunsetRaw);
-
-            weatherData = result;
-            temperature = temp;
-            feelsLikeTemp = feelsLike;
-            windSpeedValue = wind;
-            humidityValue = humidity;
-            uvIndexValue = uvIndex;
-            tempMaxValue = tempMax;
-            tempMinValue = tempMin;
-            rainProbability = rain;
-            loadedCity = city;
-
-            updateFavoriteButtonState();
-
-            tvTemperature.setText(settings.formatTemp(feelsLike));
-            tvActualTemperature.setText("實際氣溫：" + settings.formatTemp(temp));
-            tvWeather.setText(city + "・" + getWeatherName(code)
-                    + (isOfflineCache ? "（離線快取）" : ""));
-
-            updateWeatherAnimation(code);
-
-            String rainText = rain >= 0 ? rain + "%" : "無資料";
-            String uvText = uvIndex >= 0
-                    ? String.format(Locale.TAIWAN, "%.1f", uvIndex)
-                    : "無資料";
-
-            tvDetails.setText(
-                    "濕度：" + humidity + "%\n"
-                            + "風速：" + wind + " km/h\n"
-                            + "今日最高降雨機率：" + rainText + "\n"
-                            + "今日最高紫外線：" + uvText + "\n"
-                            + "日出：" + sunriseTime + "  ｜  日落：" + sunsetTime
-            );
-        } catch (Exception ignored) {
-        }
-    }
-
-    // 檢查目前是否具有有效天氣資料
     private boolean checkWeather() {
-
-        if (weatherData == null
-                || (!isUsingGps && !spinnerCity.getSelectedItem()
-                        .toString().equals(loadedCity))
-                || !spinnerCity.isEnabled()) {
-
-            Toast.makeText(
-                    this,
-                    "請先查詢目前選擇的城市",
-                    Toast.LENGTH_SHORT
-            ).show();
-
+        WeatherPageItem current = getCurrentPage();
+        if (current.weatherJson == null) {
+            Toast.makeText(this, "請等待目前城市天氣載入完成", Toast.LENGTH_SHORT).show();
             return false;
         }
-
         return true;
     }
 
-    // 開啟七日預報頁面
     private void showForecast() {
-
         if (!checkWeather()) {
             return;
         }
-
-        Intent intent = new Intent(
-                MainActivity.this,
-                ForecastActivity.class
-        );
-
-        intent.putExtra("city", loadedCity);
-
-        intent.putExtra(
-                "weatherData",
-                weatherData.toString()
-        );
-
+        WeatherPageItem current = getCurrentPage();
+        Intent intent = new Intent(MainActivity.this, ForecastActivity.class);
+        intent.putExtra("city", current.city);
+        intent.putExtra("weatherData", current.weatherJson.toString());
         startActivity(intent);
     }
 
-    // 開啟穿搭推薦頁面
     private void showAdvice() {
-
         if (!checkWeather()) {
             return;
         }
-
-        Intent intent = new Intent(
-                MainActivity.this,
-                AdviceActivity.class
-        );
-
-        intent.putExtra("city", loadedCity);
-        intent.putExtra("temperature", temperature);
-        intent.putExtra("feelsLike", feelsLikeTemp);
-        intent.putExtra("rainProbability", rainProbability);
-        intent.putExtra("windSpeed", windSpeedValue);
-        intent.putExtra("humidity", humidityValue);
-        intent.putExtra("uvIndex", uvIndexValue);
-        intent.putExtra("tempMax", tempMaxValue);
-        intent.putExtra("tempMin", tempMinValue);
-
+        WeatherPageItem current = getCurrentPage();
+        Intent intent = new Intent(MainActivity.this, AdviceActivity.class);
+        intent.putExtra("city", current.city);
+        intent.putExtra("temperature", current.temperature);
+        intent.putExtra("feelsLike", current.feelsLike);
+        intent.putExtra("rainProbability", current.rainProbability);
+        intent.putExtra("windSpeed", current.windSpeed);
+        intent.putExtra("humidity", current.humidity);
+        intent.putExtra("uvIndex", current.uvIndex);
+        intent.putExtra("tempMax", current.tempMax);
+        intent.putExtra("tempMin", current.tempMin);
         startActivity(intent);
     }
 
-    // 連線 Firebase 並即時同步收藏城市集合
+    // 連線 Firebase 並即時同步已排序的收藏城市清單
     private void connectFavoriteDatabase() {
         if (auth.getCurrentUser() != null) {
             listenFavorites();
@@ -620,6 +578,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
     }
 
+    @SuppressLint("NotifyDataSetChanged")
     private void listenFavorites() {
         if (auth.getCurrentUser() == null) {
             return;
@@ -633,29 +592,129 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             if (e != null || snapshots == null) {
                 return;
             }
+
+            // 記住更新前正在檢視的頁面，盡量保持位置不跳動
+            int oldPos = weatherViewPager.getCurrentItem();
+            String previousCity = (oldPos > 0 && oldPos < pages.size())
+                    ? pages.get(oldPos).city
+                    : null;
+
+            List<FavoriteCity> loaded = new ArrayList<>();
             favoriteCities.clear();
             for (QueryDocumentSnapshot doc : snapshots) {
-                String city = doc.getString("city");
-                if (city != null) {
-                    favoriteCities.add(city);
+                FavoriteCity fav = FavoriteCity.fromDocument(doc);
+                if (fav != null) {
+                    loaded.add(fav);
+                    favoriteCities.add(fav.city);
                 }
             }
+            FavoriteCity.sortList(loaded);
+
+            orderedFavorites.clear();
+            orderedFavorites.addAll(loaded);
+
+            // 重建分頁：第 0 頁永遠保留主頁狀態，後續依收藏排序排列
+            WeatherPageItem primary = pages.get(0);
+            pages.clear();
+            pages.add(primary);
+
+            for (FavoriteCity fav : orderedFavorites) {
+                double[] coords = CityCatalog.resolveCoords(fav.city, fav.lat, fav.lon);
+                WeatherPageItem favPage = new WeatherPageItem(false, fav.city, coords[0], coords[1]);
+                JSONObject cached = cityWeatherCache.get(fav.city);
+                if (cached != null) {
+                    favPage.applyJson(cached, false);
+                }
+                pages.add(favPage);
+            }
+
+            pagerAdapter.notifyDataSetChanged();
+
+            int targetPos = 0;
+            if (pendingJumpCity != null) {
+                for (int i = 1; i < pages.size(); i++) {
+                    if (pendingJumpCity.equals(pages.get(i).city)) {
+                        targetPos = i;
+                        pendingJumpCity = null;
+                        break;
+                    }
+                }
+            } else if (previousCity != null) {
+                boolean found = false;
+                for (int i = 1; i < pages.size(); i++) {
+                    if (previousCity.equals(pages.get(i).city)) {
+                        targetPos = i;
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) {
+                    targetPos = Math.min(oldPos, pages.size() - 1);
+                }
+            }
+
+            if (weatherViewPager.getCurrentItem() != targetPos) {
+                weatherViewPager.setCurrentItem(targetPos, false);
+            }
+
+            updatePageIndicator();
             updateFavoriteButtonState();
+
+            WeatherPageItem current = getCurrentPage();
+            if (!current.isPrimary && current.weatherJson == null && !current.isLoading) {
+                loadWeatherForPage(current, false);
+            }
         });
     }
 
-    private String getCurrentCityName() {
-        if (loadedCity != null && !loadedCity.isEmpty()) {
-            return loadedCity;
+    private void updatePageIndicator() {
+        int total = pages.size();
+        int currentPos = weatherViewPager.getCurrentItem();
+        if (currentPos >= total) {
+            currentPos = Math.max(0, total - 1);
         }
-        return spinnerCity.getSelectedItem().toString();
+
+        if (total <= 1) {
+            tvPageIndicatorText.setText("目前位置／自選（收藏城市後可左右滑動切換）");
+        } else if (currentPos == 0) {
+            tvPageIndicatorText.setText("目前位置／自選・左滑查看收藏（1 / " + total + "）");
+        } else {
+            tvPageIndicatorText.setText("收藏第 " + currentPos + " 順位（"
+                    + (currentPos + 1) + " / " + total + "）");
+        }
+
+        layoutPageDots.removeAllViews();
+        float density = getResources().getDisplayMetrics().density;
+        int activeColor = 0xFF3476C5;
+        int inactiveColor = ContextCompat.getColor(this, R.color.divider_color);
+
+        for (int i = 0; i < total; i++) {
+            View dot = new View(this);
+            boolean isActive = (i == currentPos);
+            int widthPx = (int) ((isActive ? 18 : 7) * density);
+            int heightPx = (int) (7 * density);
+            int marginPx = (int) (3 * density);
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(widthPx, heightPx);
+            lp.setMargins(marginPx, 0, marginPx, 0);
+            dot.setLayoutParams(lp);
+
+            GradientDrawable bg = new GradientDrawable();
+            bg.setShape(GradientDrawable.RECTANGLE);
+            bg.setCornerRadius(heightPx / 2f);
+            bg.setColor(isActive ? activeColor : inactiveColor);
+            dot.setBackground(bg);
+
+            layoutPageDots.addView(dot);
+        }
     }
 
     private void updateFavoriteButtonState() {
         if (btnToggleFavorite == null) {
             return;
         }
-        boolean isFav = favoriteCities.contains(getCurrentCityName());
+        String city = getCurrentPage().city;
+        boolean isFav = city != null && favoriteCities.contains(city);
         if (isFav) {
             btnToggleFavorite.setIconResource(android.R.drawable.btn_star_big_on);
             btnToggleFavorite.setBackgroundTintList(ColorStateList.valueOf(0xFFFFB703));
@@ -674,7 +733,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             Toast.makeText(this, "正在連線收藏資料庫，請稍後再試", Toast.LENGTH_SHORT).show();
             return;
         }
-        String city = getCurrentCityName();
+        WeatherPageItem current = getCurrentPage();
+        String city = current.city;
+        if (city == null || city.isEmpty()) {
+            return;
+        }
         btnToggleFavorite.setEnabled(false);
 
         if (favoriteCities.contains(city)) {
@@ -691,6 +754,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         } else {
             Map<String, Object> data = new HashMap<>();
             data.put("city", city);
+            data.put("order", orderedFavorites.size());
+            data.put("lat", current.lat);
+            data.put("lon", current.lon);
             favoritesRef.document(city)
                     .set(data)
                     .addOnSuccessListener(this, unused -> {
@@ -704,82 +770,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
     }
 
-    // 開啟 Firebase 收藏頁面
     private void showFavorites() {
-
-        Intent intent = new Intent(
-                MainActivity.this,
-                FavoriteActivity.class
-        );
-
-        intent.putExtra(
-                "city",
-                spinnerCity.getSelectedItem().toString()
-        );
-
-        startActivity(intent);
-    }
-
-    // 擷取 ISO 時間字串中的 HH:mm
-    private String formatTimeOnly(String isoTime) {
-        if (isoTime == null || isoTime.isEmpty()) {
-            return "--";
-        }
-        int tIndex = isoTime.indexOf('T');
-        if (tIndex >= 0 && tIndex + 1 < isoTime.length()) {
-            return isoTime.substring(tIndex + 1);
-        }
-        return isoTime;
-    }
-
-    // 天氣代碼轉換成中文
-    private String getWeatherName(int code) {
-
-        if (code == 0) return "晴天";
-        if (code == 1) return "晴時多雲";
-        if (code == 2) return "多雲";
-        if (code == 3) return "陰天";
-
-        if (code == 45 || code == 48) return "霧";
-
-        if (code >= 51 && code <= 57) return "毛毛雨";
-        if (code >= 61 && code <= 67) return "下雨";
-        if (code >= 71 && code <= 77) return "下雪";
-        if (code >= 80 && code <= 82) return "陣雨";
-        if (code == 85 || code == 86) return "陣雪";
-
-        if (code >= 95 && code <= 99) return "雷雨";
-
-        return "未知天氣";
-    }
-
-    // 根據天氣代碼切換 Lottie 動畫
-    private void updateWeatherAnimation(int code) {
-
-        if (code == 0) {
-
-            // 晴天
-            weatherAnimation.setAnimation(
-                    R.raw.weather_sunny);
-
-        } else if ((code >= 51 && code <= 67)
-                || (code >= 80 && code <= 82)
-                || (code >= 95 && code <= 99)) {
-
-            // 下雨及雷雨
-            weatherAnimation.setAnimation(
-                    R.raw.weather_rainy);
-
-        } else {
-
-            // 多雲、陰天及其他天氣
-            weatherAnimation.setAnimation(
-                    R.raw.weather_cloudy);
-        }
-
-        // 無限循環播放
-        weatherAnimation.setRepeatCount(-1);
-
-        weatherAnimation.playAnimation();
+        Intent intent = new Intent(MainActivity.this, FavoriteActivity.class);
+        intent.putExtra("city", getCurrentPage().city);
+        favoriteActivityLauncher.launch(intent);
     }
 }

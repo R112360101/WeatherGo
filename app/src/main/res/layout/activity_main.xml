@@ -20,7 +20,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- 頂部工具列：標題 + GPS 定位 + 收藏城市 -->
+            <!-- 頂部工具列：標題 + GPS 定位 + 收藏城市 + 設定 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -95,7 +95,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginBottom="16dp">
+                android:layout_marginBottom="10dp">
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="0dp"
@@ -136,16 +136,24 @@
 
             </LinearLayout>
 
-            <!-- 中段核心視覺區：動畫 + 體感溫度 + 實際氣溫 + 天氣狀態 -->
-            <com.airbnb.lottie.LottieAnimationView
-                android:id="@+id/weatherAnimation"
+            <!-- 分頁指示文字與圓點 -->
+            <TextView
+                android:id="@+id/tvPageIndicatorText"
                 android:layout_width="match_parent"
-                android:layout_height="150dp"
-                android:layout_gravity="center"
-                android:scaleType="fitCenter"
-                app:lottie_autoPlay="true"
-                app:lottie_loop="true"
-                app:lottie_rawRes="@raw/weather_cloudy"/>
+                android:layout_height="wrap_content"
+                android:text="目前位置／自選"
+                android:textSize="13sp"
+                android:textColor="@color/text_secondary"
+                android:gravity="center"/>
+
+            <LinearLayout
+                android:id="@+id/layoutPageDots"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:orientation="horizontal"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="6dp"/>
 
             <ProgressBar
                 android:id="@+id/progressBar"
@@ -153,71 +161,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
-                android:layout_marginTop="4dp"
-                android:layout_marginBottom="4dp"
+                android:layout_marginTop="2dp"
+                android:layout_marginBottom="2dp"
                 android:visibility="gone"/>
 
-            <TextView
-                android:id="@+id/tvFeelsLikeLabel"
+            <!-- 左右滑動切換：主頁 + 已排序的收藏城市 -->
+            <androidx.viewpager2.widget.ViewPager2
+                android:id="@+id/weatherViewPager"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="體感溫度"
-                android:textSize="14sp"
-                android:textColor="@color/text_secondary"
-                android:gravity="center"
-                android:layout_marginTop="4dp"/>
-
-            <TextView
-                android:id="@+id/tvTemperature"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="--°C"
-                android:textSize="56sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary"
-                android:gravity="center"/>
-
-            <TextView
-                android:id="@+id/tvActualTemperature"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="實際氣溫：--°C"
-                android:textSize="16sp"
-                android:textColor="@color/text_secondary"
-                android:gravity="center"
-                android:layout_marginBottom="4dp"/>
-
-            <TextView
-                android:id="@+id/tvWeather"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="尚未查詢天氣"
-                android:textSize="20sp"
-                android:textColor="@color/text_primary"
-                android:gravity="center"
-                android:layout_marginBottom="20dp"/>
-
-            <!-- 底部資訊卡片：濕度、風速、降雨機率、日出日落 -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                app:cardBackgroundColor="@color/bg_card"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="3dp"
-                app:strokeWidth="0dp">
-
-                <TextView
-                    android:id="@+id/tvDetails"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="濕度：--\n風速：--\n今日最高降雨機率：--\n今日最高紫外線：--\n日出：--  ｜  日落：--"
-                    android:textSize="17sp"
-                    android:textColor="@color/text_primary"
-                    android:padding="18dp"
-                    android:lineSpacingExtra="8dp"/>
-
-            </com.google.android.material.card.MaterialCardView>
+                android:layout_height="475dp"
+                android:layout_marginBottom="14dp"/>
 
             <!-- 底部主要功能按鈕：七日預報 + 穿搭建議 -->
             <LinearLayout
