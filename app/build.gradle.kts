@@ -17,14 +17,18 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner =
+            "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+
             proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
+                getDefaultProguardFile(
+                    "proguard-android-optimize.txt"
+                ),
                 "proguard-rules.pro"
             )
         }
@@ -37,6 +41,7 @@ android {
 }
 
 dependencies {
+
     implementation(libs.appcompat)
     implementation(libs.material)
     implementation(libs.activity)
@@ -47,11 +52,11 @@ dependencies {
         platform("com.google.firebase:firebase-bom:35.2.0")
     )
 
-    // Firebase 身分驗證
     implementation("com.google.firebase:firebase-auth")
-
-    // Firebase 雲端資料庫
     implementation("com.google.firebase:firebase-firestore")
+
+    // Lottie 動畫
+    implementation("com.airbnb.android:lottie:6.6.7")
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
