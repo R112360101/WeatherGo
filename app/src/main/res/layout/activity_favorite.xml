@@ -6,7 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#E5EFFF"
+    android:background="@color/bg_screen"
     android:padding="20dp">
 
     <TextView
@@ -15,7 +15,7 @@
         android:text="♥ 我的收藏城市"
         android:textSize="26sp"
         android:textStyle="bold"
-        android:textColor="#173B68"
+        android:textColor="@color/text_primary"
         android:gravity="center"
         android:layout_marginBottom="8dp"/>
 
@@ -24,7 +24,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="正在連線 Firebase..."
-        android:textColor="#4B6B94"
+        android:textColor="@color/text_secondary"
         android:textSize="15sp"
         android:gravity="center"
         android:layout_marginBottom="6dp"/>
@@ -34,7 +34,7 @@
         android:layout_height="wrap_content"
         android:text="點擊收藏項目即可移除（請於首頁一鍵收藏城市）"
         android:textSize="13sp"
-        android:textColor="#64748B"
+        android:textColor="@color/text_body"
         android:gravity="center"
         android:layout_marginBottom="14dp"/>
 
@@ -42,7 +42,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        app:cardBackgroundColor="#FFFFFF"
+        app:cardBackgroundColor="@color/bg_card"
         app:cardCornerRadius="16dp"
         app:cardElevation="3dp"
         app:strokeWidth="0dp">
@@ -51,7 +51,7 @@
             android:id="@+id/listFavorites"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:divider="#E2E8F0"
+            android:divider="@color/divider_color"
             android:dividerHeight="1dp"
             android:padding="4dp"/>
 

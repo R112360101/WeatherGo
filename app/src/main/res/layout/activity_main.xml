@@ -5,14 +5,14 @@
     android:id="@+id/swipeRefresh"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#E5EFFF">
+    android:background="@color/bg_screen">
 
     <ScrollView
         android:id="@+id/main"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true"
-        android:background="#E5EFFF"
+        android:background="@color/bg_screen"
         android:padding="20dp">
 
         <LinearLayout
@@ -33,9 +33,9 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="WeatherGo"
-                    android:textSize="26sp"
+                    android:textSize="22sp"
                     android:textStyle="bold"
-                    android:textColor="#173B68"/>
+                    android:textColor="@color/text_primary"/>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnLocate"
@@ -43,10 +43,10 @@
                     android:layout_height="40dp"
                     android:text="定位"
                     android:textSize="13sp"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
                     android:minWidth="0dp"
-                    android:layout_marginEnd="8dp"
+                    android:layout_marginEnd="6dp"
                     android:backgroundTint="#2B8A6E"
                     app:cornerRadius="20dp"
                     app:icon="@android:drawable/ic_menu_mylocation"
@@ -59,14 +59,33 @@
                     android:layout_height="40dp"
                     android:text="收藏"
                     android:textSize="13sp"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
                     android:minWidth="0dp"
+                    android:layout_marginEnd="6dp"
                     android:backgroundTint="#3476C5"
                     app:cornerRadius="20dp"
                     app:icon="@android:drawable/btn_star_big_off"
                     app:iconSize="16dp"
                     app:iconPadding="4dp"/>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSettings"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:insetLeft="0dp"
+                    android:insetTop="0dp"
+                    android:insetRight="0dp"
+                    android:insetBottom="0dp"
+                    android:padding="0dp"
+                    android:contentDescription="設定"
+                    android:backgroundTint="#4B6B94"
+                    app:cornerRadius="20dp"
+                    app:icon="@android:drawable/ic_menu_preferences"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="20dp"
+                    app:iconTint="#FFFFFF"/>
 
             </LinearLayout>
 
@@ -83,7 +102,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginEnd="10dp"
-                    app:cardBackgroundColor="#FFFFFF"
+                    app:cardBackgroundColor="@color/bg_card"
                     app:cardCornerRadius="14dp"
                     app:cardElevation="2dp"
                     app:strokeWidth="0dp">
@@ -107,13 +126,13 @@
                     android:insetBottom="0dp"
                     android:padding="0dp"
                     android:contentDescription="收藏或取消收藏目前城市"
-                    android:backgroundTint="#E2E8F0"
+                    android:backgroundTint="@color/btn_neutral_bg"
                     app:cornerRadius="24dp"
                     app:icon="@android:drawable/btn_star_big_off"
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
                     app:iconSize="22dp"
-                    app:iconTint="#173B68"/>
+                    app:iconTint="@color/text_primary"/>
 
             </LinearLayout>
 
@@ -144,7 +163,7 @@
                 android:layout_height="wrap_content"
                 android:text="體感溫度"
                 android:textSize="14sp"
-                android:textColor="#4B6B94"
+                android:textColor="@color/text_secondary"
                 android:gravity="center"
                 android:layout_marginTop="4dp"/>
 
@@ -155,7 +174,7 @@
                 android:text="--°C"
                 android:textSize="56sp"
                 android:textStyle="bold"
-                android:textColor="#173B68"
+                android:textColor="@color/text_primary"
                 android:gravity="center"/>
 
             <TextView
@@ -164,7 +183,7 @@
                 android:layout_height="wrap_content"
                 android:text="實際氣溫：--°C"
                 android:textSize="16sp"
-                android:textColor="#4B6B94"
+                android:textColor="@color/text_secondary"
                 android:gravity="center"
                 android:layout_marginBottom="4dp"/>
 
@@ -174,7 +193,7 @@
                 android:layout_height="wrap_content"
                 android:text="尚未查詢天氣"
                 android:textSize="20sp"
-                android:textColor="#173B68"
+                android:textColor="@color/text_primary"
                 android:gravity="center"
                 android:layout_marginBottom="20dp"/>
 
@@ -183,7 +202,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
-                app:cardBackgroundColor="#FFFFFF"
+                app:cardBackgroundColor="@color/bg_card"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="3dp"
                 app:strokeWidth="0dp">
@@ -192,9 +211,9 @@
                     android:id="@+id/tvDetails"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="濕度：--\n風速：--\n今日最高降雨機率：--\n日出：--  ｜  日落：--"
+                    android:text="濕度：--\n風速：--\n今日最高降雨機率：--\n今日最高紫外線：--\n日出：--  ｜  日落：--"
                     android:textSize="17sp"
-                    android:textColor="#173B68"
+                    android:textColor="@color/text_primary"
                     android:padding="18dp"
                     android:lineSpacingExtra="8dp"/>
 

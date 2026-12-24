@@ -71,6 +71,10 @@ dependencies {
     // 下拉刷新 SwipeRefreshLayout
     implementation(libs.swiperefreshlayout)
 
+    // WorkManager 每日定時天氣提醒
+    implementation(libs.work.runtime)
+    implementation("com.google.guava:guava:33.3.1-android")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)

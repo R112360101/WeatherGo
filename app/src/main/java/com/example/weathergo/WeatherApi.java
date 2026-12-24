@@ -26,6 +26,7 @@ public class WeatherApi {
                         + "temperature_2m_min,"
                         + "weather_code,"
                         + "precipitation_probability_max,"
+                        + "uv_index_max,"
                         + "sunrise,"
                         + "sunset"
                         + "&timezone=Asia%2FTaipei"

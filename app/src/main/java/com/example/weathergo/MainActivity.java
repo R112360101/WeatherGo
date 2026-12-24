@@ -1,9 +1,13 @@
 package com.example.weathergo;
 
 import android.Manifest;
-import android.content.res.ColorStateList;
-import android.os.Bundle;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.os.Bundle;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
@@ -13,14 +17,15 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
-import androidx.activity.EdgeToEdge;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.airbnb.lottie.LottieAnimationView;
 import com.google.android.material.button.MaterialButton;
@@ -33,10 +38,11 @@ import org.json.JSONObject;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends AppCompatActivity implements SensorEventListener {
 
     private SwipeRefreshLayout swipeRefresh;
     private ProgressBar progressBar;
@@ -55,6 +61,12 @@ public class MainActivity extends AppCompatActivity {
     private Button btnForecast;
     private Button btnAdvice;
     private Button btnFavorite;
+    private MaterialButton btnSettings;
+
+    private AppSettings settings;
+    private SensorManager sensorManager;
+    private Sensor lightSensor;
+    private long lastLuxCheckTime = 0L;
 
     private FirebaseAuth auth;
     private FirebaseFirestore db;
@@ -64,6 +76,12 @@ public class MainActivity extends AppCompatActivity {
     private JSONObject weatherData;
 
     private double temperature;
+    private double feelsLikeTemp = Double.NaN;
+    private double windSpeedValue = -1;
+    private double humidityValue = -1;
+    private double uvIndexValue = -1;
+    private double tempMaxValue = Double.NaN;
+    private double tempMinValue = Double.NaN;
     private int rainProbability;
 
     private String loadedCity;
@@ -132,7 +150,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-
+        NightModeHelper.apply(this);
         super.onCreate(savedInstanceState);
 
         EdgeToEdge.enable(this);
@@ -174,6 +192,13 @@ public class MainActivity extends AppCompatActivity {
         btnForecast = findViewById(R.id.btnForecast);
         btnAdvice = findViewById(R.id.btnAdvice);
         btnFavorite = findViewById(R.id.btnFavorite);
+        btnSettings = findViewById(R.id.btnSettings);
+
+        settings = new AppSettings(this);
+        sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
+        if (sensorManager != null) {
+            lightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT);
+        }
 
         auth = FirebaseAuth.getInstance();
         db = FirebaseFirestore.getInstance();
@@ -235,8 +260,56 @@ public class MainActivity extends AppCompatActivity {
         // 收藏城市
         btnFavorite.setOnClickListener(v -> showFavorites());
 
+        // 設定頁面
+        btnSettings.setOnClickListener(v -> startActivity(
+                new Intent(MainActivity.this, SettingsActivity.class)));
+
+        if (settings.isReminderEnabled()) {
+            DailyWeatherWorker.scheduleNext(this);
+        }
+
+        // 先嘗試顯示上次離線快取，讓啟動畫面立即有資訊
+        tryShowCachedWeather(false);
+
         // APP 開啟時自動定位查詢，若無權限或失敗則 fallback 回預設城市
         requestGpsWeather();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        NightModeHelper.apply(this);
+        if (lightSensor != null && sensorManager != null
+                && settings.getThemeMode() == AppSettings.THEME_AUTO
+                && settings.getAutoMode() == AppSettings.AUTO_LIGHT_SENSOR) {
+            sensorManager.registerListener(this, lightSensor, SensorManager.SENSOR_DELAY_NORMAL);
+        }
+        if (weatherData != null && loadedCity != null) {
+            renderWeatherJson(weatherData, loadedCity, false);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (sensorManager != null) {
+            sensorManager.unregisterListener(this);
+        }
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (event.sensor.getType() == Sensor.TYPE_LIGHT) {
+            long now = System.currentTimeMillis();
+            if (now - lastLuxCheckTime > 2000) {
+                lastLuxCheckTime = now;
+                NightModeHelper.applyByLux(this, event.values[0]);
+            }
+        }
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
     }
 
     // 檢查並請求定位權限
@@ -318,32 +391,7 @@ public class MainActivity extends AppCompatActivity {
                 JSONObject result =
                         WeatherApi.getWeather(latitude, longitude);
 
-                JSONObject current =
-                        result.getJSONObject("current");
-
-                JSONObject daily =
-                        result.getJSONObject("daily");
-
-                double temp =
-                        current.getDouble("temperature_2m");
-
-                double humidity =
-                        current.getDouble("relative_humidity_2m");
-
-                double wind =
-                        current.getDouble("wind_speed_10m");
-
-                double feelsLike =
-                        current.getDouble("apparent_temperature");
-
-                int code =
-                        current.getInt("weather_code");
-
-                int rain = daily
-                        .getJSONArray(
-                                "precipitation_probability_max")
-                        .optInt(0, -1);
-
+                JSONObject daily = result.getJSONObject("daily");
                 String sunriseRaw = daily.has("sunrise")
                         ? daily.getJSONArray("sunrise").optString(0, "")
                         : "";
@@ -359,33 +407,17 @@ public class MainActivity extends AppCompatActivity {
                         return;
                     }
 
-                    weatherData = result;
-                    temperature = temp;
-                    rainProbability = rain;
-                    loadedCity = city;
-                    updateFavoriteButtonState();
-
-                    tvTemperature.setText(feelsLike + "°C");
-
-                    tvActualTemperature.setText(
-                            "實際氣溫：" + temp + "°C");
-
-                    tvWeather.setText(
-                            city + "・" + getWeatherName(code));
-
-                    // 根據天氣播放動畫
-                    updateWeatherAnimation(code);
-
-                    String rainText = rain >= 0
-                            ? rain + "%" : "無資料";
-
-                    tvDetails.setText(
-                            "濕度：" + humidity + "%\n"
-                                    + "風速：" + wind + " km/h\n"
-                                    + "今日最高降雨機率：" + rainText + "\n"
-                                    + "日出：" + sunriseTime + "  ｜  日落：" + sunsetTime
+                    settings.saveWeatherCache(
+                            city,
+                            latitude,
+                            longitude,
+                            result.toString(),
+                            sunriseTime,
+                            sunsetTime
                     );
 
+                    renderWeatherJson(result, city, false);
+                    NightModeHelper.apply(this);
                     setControlsEnabled(true);
 
                     Toast.makeText(
@@ -403,32 +435,112 @@ public class MainActivity extends AppCompatActivity {
                         return;
                     }
 
-                    weatherData = null;
-
-                    tvTemperature.setText("--°C");
-
-                    tvActualTemperature.setText("實際氣溫：--°C");
-
-                    weatherAnimation.setAnimation(
-                            R.raw.weather_cloudy);
-
-                    weatherAnimation.playAnimation();
-
-                    tvDetails.setText("目前無天氣資料");
-
-                    tvWeather.setText("天氣查詢失敗");
+                    boolean shownCache = tryShowCachedWeather(true);
+                    if (!shownCache) {
+                        weatherData = null;
+                        tvTemperature.setText("--°C");
+                        tvActualTemperature.setText("實際氣溫：--°C");
+                        weatherAnimation.setAnimation(R.raw.weather_cloudy);
+                        weatherAnimation.playAnimation();
+                        tvDetails.setText("目前無天氣資料");
+                        tvWeather.setText("天氣查詢失敗");
+                        Toast.makeText(
+                                this,
+                                "天氣查詢失敗，請確認網路連線",
+                                Toast.LENGTH_LONG
+                        ).show();
+                    }
 
                     setControlsEnabled(true);
-
-                    Toast.makeText(
-                            this,
-                            "天氣查詢失敗，請確認網路連線",
-                            Toast.LENGTH_LONG
-                    ).show();
                 });
             }
 
         }).start();
+    }
+
+    private boolean tryShowCachedWeather(boolean showToast) {
+        String cachedJson = settings.getCachedJson();
+        if (cachedJson == null || cachedJson.isEmpty()) {
+            return false;
+        }
+        try {
+            JSONObject cachedObj = new JSONObject(cachedJson);
+            String cachedCity = settings.getCachedCity();
+            renderWeatherJson(cachedObj, cachedCity, true);
+            if (showToast) {
+                Toast.makeText(this, "無法連線，已顯示離線快取", Toast.LENGTH_LONG).show();
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void renderWeatherJson(JSONObject result, String city, boolean isOfflineCache) {
+        try {
+            JSONObject current = result.getJSONObject("current");
+            JSONObject daily = result.getJSONObject("daily");
+
+            double temp = current.getDouble("temperature_2m");
+            double humidity = current.getDouble("relative_humidity_2m");
+            double wind = current.getDouble("wind_speed_10m");
+            double feelsLike = current.getDouble("apparent_temperature");
+            int code = current.getInt("weather_code");
+
+            int rain = daily.getJSONArray("precipitation_probability_max").optInt(0, -1);
+            double uvIndex = daily.has("uv_index_max")
+                    ? daily.getJSONArray("uv_index_max").optDouble(0, -1)
+                    : -1;
+            double tempMax = daily.has("temperature_2m_max")
+                    ? daily.getJSONArray("temperature_2m_max").optDouble(0, Double.NaN)
+                    : Double.NaN;
+            double tempMin = daily.has("temperature_2m_min")
+                    ? daily.getJSONArray("temperature_2m_min").optDouble(0, Double.NaN)
+                    : Double.NaN;
+
+            String sunriseRaw = daily.has("sunrise")
+                    ? daily.getJSONArray("sunrise").optString(0, "")
+                    : "";
+            String sunsetRaw = daily.has("sunset")
+                    ? daily.getJSONArray("sunset").optString(0, "")
+                    : "";
+            String sunriseTime = formatTimeOnly(sunriseRaw);
+            String sunsetTime = formatTimeOnly(sunsetRaw);
+
+            weatherData = result;
+            temperature = temp;
+            feelsLikeTemp = feelsLike;
+            windSpeedValue = wind;
+            humidityValue = humidity;
+            uvIndexValue = uvIndex;
+            tempMaxValue = tempMax;
+            tempMinValue = tempMin;
+            rainProbability = rain;
+            loadedCity = city;
+
+            updateFavoriteButtonState();
+
+            tvTemperature.setText(settings.formatTemp(feelsLike));
+            tvActualTemperature.setText("實際氣溫：" + settings.formatTemp(temp));
+            tvWeather.setText(city + "・" + getWeatherName(code)
+                    + (isOfflineCache ? "（離線快取）" : ""));
+
+            updateWeatherAnimation(code);
+
+            String rainText = rain >= 0 ? rain + "%" : "無資料";
+            String uvText = uvIndex >= 0
+                    ? String.format(Locale.TAIWAN, "%.1f", uvIndex)
+                    : "無資料";
+
+            tvDetails.setText(
+                    "濕度：" + humidity + "%\n"
+                            + "風速：" + wind + " km/h\n"
+                            + "今日最高降雨機率：" + rainText + "\n"
+                            + "今日最高紫外線：" + uvText + "\n"
+                            + "日出：" + sunriseTime + "  ｜  日落：" + sunsetTime
+            );
+        } catch (Exception ignored) {
+        }
     }
 
     // 檢查目前是否具有有效天氣資料
@@ -486,13 +598,14 @@ public class MainActivity extends AppCompatActivity {
         );
 
         intent.putExtra("city", loadedCity);
-
         intent.putExtra("temperature", temperature);
-
-        intent.putExtra(
-                "rainProbability",
-                rainProbability
-        );
+        intent.putExtra("feelsLike", feelsLikeTemp);
+        intent.putExtra("rainProbability", rainProbability);
+        intent.putExtra("windSpeed", windSpeedValue);
+        intent.putExtra("humidity", humidityValue);
+        intent.putExtra("uvIndex", uvIndexValue);
+        intent.putExtra("tempMax", tempMaxValue);
+        intent.putExtra("tempMin", tempMinValue);
 
         startActivity(intent);
     }
@@ -549,8 +662,10 @@ public class MainActivity extends AppCompatActivity {
             btnToggleFavorite.setIconTint(ColorStateList.valueOf(0xFFFFFFFF));
         } else {
             btnToggleFavorite.setIconResource(android.R.drawable.btn_star_big_off);
-            btnToggleFavorite.setBackgroundTintList(ColorStateList.valueOf(0xFFE2E8F0));
-            btnToggleFavorite.setIconTint(ColorStateList.valueOf(0xFF173B68));
+            btnToggleFavorite.setBackgroundTintList(
+                    ColorStateList.valueOf(ContextCompat.getColor(this, R.color.btn_neutral_bg)));
+            btnToggleFavorite.setIconTint(
+                    ColorStateList.valueOf(ContextCompat.getColor(this, R.color.text_primary)));
         }
     }
 
