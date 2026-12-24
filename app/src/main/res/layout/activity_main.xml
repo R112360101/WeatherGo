@@ -88,13 +88,6 @@
             android:layout_marginBottom="12dp"/>
 
         <Button
-            android:id="@+id/btnSearch"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="查詢天氣"
-            android:backgroundTint="#3476C5"/>
-
-        <Button
             android:id="@+id/btnLocate"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
