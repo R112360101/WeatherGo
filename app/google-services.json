@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "361916750453",
+    "project_id": "weathergo-39c7f",
+    "storage_bucket": "weathergo-39c7f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:361916750453:android:b61900b1f881c32b04363c",
+        "android_client_info": {
+          "package_name": "com.example.weathergo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC6U3H8zivwcNwCkgXEltr4G95pdb3nnZA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
