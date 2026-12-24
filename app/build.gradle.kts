@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
     id("com.google.gms.google-services")
 }
 
@@ -40,6 +41,12 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+    }
+}
+
 dependencies {
 
     implementation(libs.appcompat)
@@ -57,6 +64,12 @@ dependencies {
 
     // Lottie 動畫
     implementation("com.airbnb.android:lottie:6.6.7")
+
+    // GPS 定位 (Google Play Services Location)
+    implementation(libs.play.services.location)
+
+    // 下拉刷新 SwipeRefreshLayout
+    implementation(libs.swiperefreshlayout)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
