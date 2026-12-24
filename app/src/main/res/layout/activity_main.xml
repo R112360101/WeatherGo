@@ -1,13 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView
+<androidx.swiperefreshlayout.widget.SwipeRefreshLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/main"
+    android:id="@+id/swipeRefresh"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true"
-    android:background="#E5EFFF"
-    android:padding="20dp">
+    android:background="#E5EFFF">
+
+    <ScrollView
+        android:id="@+id/main"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true"
+        android:background="#E5EFFF"
+        android:padding="20dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -38,6 +44,16 @@
             app:lottie_autoPlay="true"
             app:lottie_loop="true"
             app:lottie_rawRes="@raw/weather_cloudy"/>
+
+        <ProgressBar
+            android:id="@+id/progressBar"
+            style="?android:attr/progressBarStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp"
+            android:visibility="gone"/>
 
         <TextView
             android:id="@+id/tvTemperature"
@@ -79,6 +95,13 @@
             android:backgroundTint="#3476C5"/>
 
         <Button
+            android:id="@+id/btnLocate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="使用目前位置（GPS）"
+            android:backgroundTint="#2B8A6E"/>
+
+        <Button
             android:id="@+id/btnForecast"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -101,4 +124,6 @@
 
     </LinearLayout>
 
-</ScrollView>
+    </ScrollView>
+
+</androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
